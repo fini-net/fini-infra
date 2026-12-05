@@ -5,14 +5,14 @@
 | ---- | ------- |
 | terraform | >= 1.10 |
 | digitalocean | ~> 2.0 |
-| onepassword | ~> 2.0 |
+| onepassword | ~> 3.0 |
 
 ## Providers
 
 | Name | Version |
 | ---- | ------- |
-| digitalocean | 2.87.0 |
-| onepassword | 2.2.1 |
+| digitalocean | 2.109.0 |
+| onepassword | 3.5.0 |
 
 ## Modules
 
@@ -31,7 +31,6 @@ No modules.
 | Name | Description | Type | Default | Required |
 | ---- | ----------- | ---- | ------- | :------: |
 | environment | Environment name (dev, staging, prod) | `string` | `"prod"` | no |
-| onepassword\_path | Path to the 1password op command. | `string` | `"op"` | no |
 
 ## Outputs
 

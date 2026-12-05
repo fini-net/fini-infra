@@ -1,9 +1,3 @@
-variable "onepassword_path" {
-  description = "Path to the 1password op command."
-  type        = string
-  default     = "op"
-}
-
 variable "region" {
   description = "DigitalOcean region for the DOKS cluster"
   type        = string
@@ -54,5 +48,3 @@ variable "node_pool_max_nodes" {
     error_message = "Maximum node count must be greater than or equal to minimum node count."
   }
 }
-
-

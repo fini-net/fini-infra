@@ -66,10 +66,49 @@ Remote state is stored in DigitalOcean Spaces:
 4. Configure metrics and alerting thresholds
 5. Set up incident templates for common scenarios
 
-## Resources
+## References
 
 - [Hund.io Documentation](https://hund.io/docs)
 - [Hund Terraform Provider](https://registry.terraform.io/providers/hundio/hund/latest/docs)
 
 <!-- BEGIN_TF_DOCS -->
+## Requirements
+
+| Name | Version |
+| ---- | ------- |
+| terraform | >= 1.10 |
+| digitalocean | ~> 2.0 |
+| hund | ~> 0.1 |
+| onepassword | ~> 3.0 |
+
+## Providers
+
+| Name | Version |
+| ---- | ------- |
+| onepassword | 3.5.0 |
+
+## Modules
+
+No modules.
+
+## Resources
+
+| Name | Type |
+| ---- | ---- |
+| [onepassword_item.digocean_fini](https://registry.terraform.io/providers/1Password/onepassword/latest/docs/data-sources/item) | data source |
+| [onepassword_item.hund_api](https://registry.terraform.io/providers/1Password/onepassword/latest/docs/data-sources/item) | data source |
+
+## Inputs
+
+| Name | Description | Type | Default | Required |
+| ---- | ----------- | ---- | ------- | :------: |
+| environment | Environment name (dev, staging, prod) | `string` | `"prod"` | no |
+| hund\_api\_endpoint | Hund.io API endpoint hostname | `string` | `"status.fini.net"` | no |
+
+## Outputs
+
+| Name | Description |
+| ---- | ----------- |
+| environment | Environment name |
+| hund\_api\_endpoint | Hund.io API endpoint |
 <!-- END_TF_DOCS -->

@@ -1,11 +1,5 @@
 # variables.tf
 
-variable "onepassword_path" {
-  description = "Path to the 1password op command."
-  type        = string
-  default     = "op"
-}
-
 variable "droplet_name" {
   description = "Name of the monitoring droplet"
   type        = string

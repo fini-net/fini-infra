@@ -56,7 +56,6 @@ just tf-import l5_compute/mon-nagios digitalocean_droplet.mon_nagios <droplet-id
 
 ### Variables
 
-- `onepassword_path` - Path to the 1Password CLI (default: "op")
 - `droplet_name` - Name of the droplet (default: "mon00")
 - `hostname` - FQDN for the server (default: "mon00.fini.net")
 
@@ -84,14 +83,14 @@ This droplet runs Nagios for infrastructure monitoring and alerting.
 | ---- | ------- |
 | terraform | >= 1.10 |
 | digitalocean | ~> 2.0 |
-| onepassword | ~> 2.0 |
+| onepassword | ~> 3.0 |
 
 ## Providers
 
 | Name | Version |
 | ---- | ------- |
-| digitalocean | ~> 2.0 |
-| onepassword | ~> 2.0 |
+| digitalocean | 2.109.0 |
+| onepassword | 3.5.0 |
 
 ## Modules
 
@@ -110,7 +109,6 @@ No modules.
 | ---- | ----------- | ---- | ------- | :------: |
 | droplet\_name | Name of the monitoring droplet | `string` | `"mon00"` | no |
 | hostname | Fully qualified domain name for the monitoring server | `string` | `"mon00.fini.net"` | no |
-| onepassword\_path | Path to the 1password op command. | `string` | `"op"` | no |
 
 ## Outputs
 

@@ -19,17 +19,17 @@ that were created in here.
 ## Requirements
 
 | Name | Version |
-|------|---------|
+| ---- | ------- |
 | terraform | >= 1.10 |
 | digitalocean | ~> 2.0 |
-| onepassword | ~> 2.0 |
+| onepassword | ~> 3.0 |
 
 ## Providers
 
 | Name | Version |
-|------|---------|
-| digitalocean | 2.68.0 |
-| onepassword | 2.1.2 |
+| ---- | ------- |
+| digitalocean | 2.109.0 |
+| onepassword | 3.5.0 |
 
 ## Modules
 
@@ -38,22 +38,21 @@ No modules.
 ## Resources
 
 | Name | Type |
-|------|------|
+| ---- | ---- |
 | [digitalocean_spaces_key.key-fini-web-content](https://registry.terraform.io/providers/digitalocean/digitalocean/latest/docs/resources/spaces_key) | resource |
 | [onepassword_item.digocean_fini](https://registry.terraform.io/providers/1Password/onepassword/latest/docs/data-sources/item) | data source |
 
 ## Inputs
 
 | Name | Description | Type | Default | Required |
-|------|-------------|------|---------|:--------:|
+| ---- | ----------- | ---- | ------- | :------: |
 | environment | Environment name (dev, staging, prod) | `string` | `"prod"` | no |
-| onepassword\_path | Path to the 1password op command. | `string` | `"op"` | no |
 | region | DigitalOcean region | `string` | `"nyc3"` | no |
 
 ## Outputs
 
 | Name | Description |
-|------|-------------|
+| ---- | ----------- |
 | content\_key\_access | Access key for the fini-web-content bucket |
 | content\_key\_secret | Secret key for the fini-web-content bucket |
 | environment | Environment name |

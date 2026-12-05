@@ -151,16 +151,16 @@ scaling further.
 | ---- | ------- |
 | terraform | >= 1.10 |
 | digitalocean | ~> 2.0 |
-| onepassword | ~> 2.0 |
+| onepassword | ~> 3.0 |
 | opensearch | ~> 2.0 |
 
 ## Providers
 
 | Name | Version |
 | ---- | ------- |
-| digitalocean | 2.85.0 |
-| onepassword | 2.2.1 |
-| opensearch | 2.3.2 |
+| digitalocean | 2.109.0 |
+| onepassword | 3.5.0 |
+| opensearch | 2.6.0 |
 
 ## Modules
 
@@ -189,7 +189,6 @@ No modules.
 | log\_retention\_days | Number of days to retain logs before deletion | `number` | `30` | no |
 | node\_count | Number of nodes in the OpenSearch cluster | `number` | `1` | no |
 | node\_size | Size slug for OpenSearch cluster nodes | `string` | `"db-s-1vcpu-2gb"` | no |
-| onepassword\_path | Path to the 1password op command. | `string` | `"op"` | no |
 | opensearch\_version | Version of OpenSearch to deploy | `string` | `"2"` | no |
 | region | DigitalOcean region for the OpenSearch cluster | `string` | `"nyc3"` | no |
 

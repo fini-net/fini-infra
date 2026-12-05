@@ -10,7 +10,7 @@ terraform {
     }
     onepassword = {
       source  = "1Password/onepassword"
-      version = "~> 2.0"
+      version = "~> 3.0"
     }
   }
 
@@ -35,8 +35,12 @@ terraform {
   }
 }
 
+# onepassword v3 dropped op_cli_path: authentication uses 1Password desktop-app
+# integration with the account named below (approval prompt appears in the
+# 1Password app). The op CLI in bin/do-creds.sh still authenticates via the
+# OP_ACCOUNT env var (account UUID) exported by bin/op-account.sh.
 provider "onepassword" {
-  op_cli_path = var.onepassword_path
+  account = "Our Family"
 }
 
 data "onepassword_item" "digocean_fini" {
@@ -47,6 +51,8 @@ data "onepassword_item" "digocean_fini" {
 data "onepassword_item" "github_pat" {
   vault = "Private"
   title = "github-activity-graph-token"
+  # read after digocean_fini: the v3 SDK errors (-4) on concurrent item reads
+  depends_on = [data.onepassword_item.digocean_fini]
 }
 
 provider "digitalocean" {

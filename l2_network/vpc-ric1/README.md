@@ -13,14 +13,14 @@ cluster is immutable, so the VPC must be provisioned first.
 | ---- | ------- |
 | terraform | >= 1.10 |
 | digitalocean | ~> 2.0 |
-| onepassword | ~> 2.0 |
+| onepassword | ~> 3.0 |
 
 ## Providers
 
 | Name | Version |
 | ---- | ------- |
-| digitalocean | 2.85.0 |
-| onepassword | 2.2.1 |
+| digitalocean | 2.109.0 |
+| onepassword | 3.5.0 |
 
 ## Modules
 
@@ -39,7 +39,6 @@ No modules.
 | ---- | ----------- | ---- | ------- | :------: |
 | environment | Environment name (dev, staging, prod) | `string` | `"prod"` | no |
 | ip\_range | IP range for the VPC | `string` | `"10.10.0.0/16"` | no |
-| onepassword\_path | Path to the 1password op command. | `string` | `"op"` | no |
 | region | DigitalOcean region | `string` | `"ric1"` | no |
 
 ## Outputs

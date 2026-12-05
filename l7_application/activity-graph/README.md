@@ -22,14 +22,14 @@ for the full self-hosting rationale.
 | ---- | ------- |
 | terraform | >= 1.10 |
 | digitalocean | ~> 2.0 |
-| onepassword | ~> 2.0 |
+| onepassword | ~> 3.0 |
 
 ## Providers
 
 | Name | Version |
 | ---- | ------- |
-| digitalocean | 2.100.0 |
-| onepassword | 2.2.1 |
+| digitalocean | 2.109.0 |
+| onepassword | 3.5.0 |
 
 ## Modules
 
@@ -54,7 +54,6 @@ No modules.
 | github\_repo | GitHub repository in owner/repo format | `string` | n/a | yes |
 | http\_port | Port the service listens on (DO injects this as PORT env) | `number` | `5100` | no |
 | instance\_size\_slug | DO App Platform instance size ($5/mo, 512 MiB, 1 shared vCPU) | `string` | `"apps-s-1vcpu-0.5gb"` | no |
-| onepassword\_path | Path to the 1password op command. | `string` | `"op"` | no |
 | region | DigitalOcean region for the App Platform app | `string` | `"nyc"` | no |
 
 ## Outputs
