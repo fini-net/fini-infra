@@ -12,9 +12,3 @@ variable "environment" {
   type        = string
   default     = "prod"
 }
-
-variable "onepassword_path" {
-  description = "Path to the 1Password op command"
-  type        = string
-  default     = "op"
-}

@@ -12,12 +12,6 @@ variable "environment" {
   default     = "prod"
 }
 
-variable "onepassword_path" {
-  description = "Path to the 1password op command."
-  type        = string
-  default     = "op"
-}
-
 variable "github_repo" {
   description = "GitHub repository in owner/repo format"
   type        = string

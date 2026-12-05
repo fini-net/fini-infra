@@ -6,6 +6,8 @@
 data "onepassword_item" "deploy_ssh_key" {
   vault = "Private"
   title = "deploy-ssh-key-fini"
+  # read after digocean_fini: the v3 SDK errors (-4) on concurrent item reads
+  depends_on = [data.onepassword_item.digocean_fini]
 }
 
 # Register the deploy user's SSH public key with DigitalOcean

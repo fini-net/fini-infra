@@ -45,7 +45,6 @@ just tf-output l5_compute/k8s-ric1-prod
 
 ### Variables
 
-- `onepassword_path` - Path to the 1Password CLI (default: "op")
 - `region` - DigitalOcean region (default: "ric1")
 - `environment` - Environment name (default: "prod")
 - `cluster_name` - DOKS cluster name (default: "k8s-ric1-prod")
@@ -61,14 +60,14 @@ just tf-output l5_compute/k8s-ric1-prod
 | ---- | ------- |
 | terraform | >= 1.10 |
 | digitalocean | ~> 2.0 |
-| onepassword | ~> 2.0 |
+| onepassword | ~> 3.0 |
 
 ## Providers
 
 | Name | Version |
 | ---- | ------- |
-| digitalocean | 2.85.0 |
-| onepassword | 2.2.1 |
+| digitalocean | 2.109.0 |
+| onepassword | 3.5.0 |
 
 ## Modules
 
@@ -90,7 +89,6 @@ No modules.
 | node\_pool\_max\_nodes | Maximum number of nodes in the default node pool | `number` | `5` | no |
 | node\_pool\_min\_nodes | Minimum (and initial) number of nodes in the default node pool | `number` | `2` | no |
 | node\_pool\_size | Droplet size for the default node pool | `string` | `"s-2vcpu-4gb"` | no |
-| onepassword\_path | Path to the 1password op command. | `string` | `"op"` | no |
 | region | DigitalOcean region for the DOKS cluster | `string` | `"ric1"` | no |
 
 ## Outputs

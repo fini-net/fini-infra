@@ -12,12 +12,6 @@ variable "environment" {
   default     = "prod"
 }
 
-variable "onepassword_path" {
-  description = "Path to the 1password op command."
-  type        = string
-  default     = "op"
-}
-
 variable "cluster_name" {
   description = "Name of the OpenSearch cluster"
   type        = string

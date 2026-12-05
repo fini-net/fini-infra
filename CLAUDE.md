@@ -71,12 +71,12 @@ The justfile imports modules from `.just/` directory (`gh-process.just` for GitH
 
 **1Password Integration**: All Terraform commands source credentials via `bin/do-creds.sh`:
 
-- Reads DigitalOcean API token from vault "Private", item "digocean-fini2"
-- Reads Spaces credentials from vault "Private", item "allbuckets-fini-2025"
+- Reads Spaces credentials from vault "Private", item "allbuckets-fini-2025" via the `op` CLI
 - Exports both `AWS_*` and `SPACES_*` environment variables (DigitalOcean Spaces is S3-compatible)
 - Sets `OP_ACCOUNT` automatically from `op account ls`
 - All `just tf-*` commands automatically source this script
-- Must be authenticated to 1Password CLI (`op signin`) before running Terraform operations
+- Must be authenticated to 1Password CLI (`op signin`) before running Terraform operations (needed by `do-creds.sh`)
+- The onepassword provider (v3) does not use the `op` CLI - it authenticates via 1Password desktop-app integration using the `account` name set in each module's provider block (the desktop app must be running and unlocked, with "Integrate with the 1Password SDKs" enabled in Settings > Developer; an approval prompt appears in the app on first use and access expires after 10 minutes of inactivity)
 - Provider configuration in `providers.tf` uses onepassword data source for DigitalOcean token
 
 ### Architecture Diagrams
@@ -99,7 +99,7 @@ The justfile imports modules from `.just/` directory (`gh-process.just` for GitH
 1. **Branch Creation**: Use `just branch <name>` from main - creates timestamped branches
 2. **PR Workflow**: `just pr` automates push, PR creation (using last commit message), watches CI checks, and displays Claude/Copilot review comments
 3. **Merge**: `just merge` performs squash merge, deletes branch, returns to main
-4. **1Password Authentication**: Must be signed in to 1Password CLI (`op signin`) before running Terraform commands
+4. **1Password Authentication**: Must be signed in to 1Password CLI (`op signin`) before running Terraform commands, and the 1Password desktop app must be running/unlocked for the onepassword provider (v3)
 5. Active Terraform code exists in:
    - `l1_privilege/do-spaces-keys/` - DigitalOcean Spaces access key management
    - `l4_data/tfstate/` - Remote state backend configuration
@@ -125,11 +125,8 @@ GitHub Actions workflows run on push/PR to main:
 
 ## Configuration
 
-- **1Password CLI** - Required for accessing secrets at runtime:
-  - DigitalOcean API token (item "digocean-fini2" in "Private" vault)
-  - Spaces credentials (item "allbuckets-fini-2025" in "Private" vault)
-  - Used by both `bin/do-creds.sh` script and onepassword provider in Terraform
-- **Terraform variables** - The `onepassword_path` variable defaults to `op` but can be overridden
+- **1Password CLI** - Required by `bin/do-creds.sh` for Spaces credentials (item "allbuckets-fini-2025" in "Private" vault) at runtime
+- **1Password desktop app** - Required by the onepassword provider (v3): running and unlocked, with "Integrate with the 1Password SDKs" enabled (Settings > Developer). Reads the DigitalOcean API token (item "digocean-fini2" in "Private" vault) via the `account` name in each module's provider block. For headless automation, provider v3 also supports service accounts (`OP_SERVICE_ACCOUNT_TOKEN`), but they cannot read built-in Private vaults - the secrets would need to move to a dedicated vault first
 - **Python dependencies** - Managed by uv with inline script metadata (PEP 723) in diagram files
 - **GitHub CLI** - Required for automated PR workflows (`gh` command)
 - **terraform-docs** - Used by `just tf-docs` to inject documentation into README files

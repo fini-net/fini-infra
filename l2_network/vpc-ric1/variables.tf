@@ -17,9 +17,3 @@ variable "ip_range" {
   type        = string
   default     = "10.10.0.0/16"
 }
-
-variable "onepassword_path" {
-  description = "Path to the 1password op command."
-  type        = string
-  default     = "op"
-}
