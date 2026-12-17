@@ -38,6 +38,7 @@ have been in other repos, but you can also find here:
 
 - [architecture diagrams](architecture/diagrams)
 - [just-based convenience and standardization](justfile)
+- [Overmind evaluation (deferred until it supports DigitalOcean)](docs/overmind-evaluation.md)
 - [Claude's summary could be more helpful to you than what humans wrote in this file.](CLAUDE.md)
 
 ## Tools
