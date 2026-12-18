@@ -131,7 +131,9 @@ GitHub Actions workflows run on push/PR to main (most are filtered by path):
   than Checkov); fails on high severity. Suppress false positives inline with
   `# kics-scan ignore-line` plus a comment saying why
 - **semgrep.yml** - Semgrep OSS with the `p/terraform`, `r/bash`, `p/python` and
-  `p/github-actions` rule packs (no account needed)
+  `p/github-actions` rule packs (no account needed); fails only on ERROR severity, plus a
+  weekly run. Its two INFO notes in `.just/lib/template_update.sh` belong upstream in
+  `fini-net/template-repo`, since `.just/` is synced from there
 - **codeql.yml** - CodeQL for `python` (diagram scripts) and `actions` (workflows), plus a
   weekly run. Advanced setup, so CodeQL "default setup" must stay off in repo settings
 - **gitleaks.yml** - Secret scanning across commits

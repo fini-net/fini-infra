@@ -8,6 +8,9 @@ on:
     branches: ["main"]
   pull_request:
     branches: ["main"]
+  # Weekly, so newly published rules get applied to code that hasn't changed.
+  schedule:
+    - cron: '50 7 * * 3'
   workflow_dispatch:
 
 # global permissions
@@ -53,3 +56,20 @@ jobs:
         with:
           sarif_file: semgrep.sarif
           category: semgrep
+
+      # Every finding goes to the Security tab, but only ERROR-severity results
+      # fail the job; INFO/WARNING stay report-only. Semgrep's SARIF puts the
+      # severity on each rule (defaultConfiguration.level), not on each result,
+      # so look it up by ruleId.
+      - name: Fail on ERROR-severity findings
+        run: |
+          # $lvl is a jq variable, so the single quotes are intentional.
+          # shellcheck disable=SC2016
+          filter='.runs[] | (.tool.driver.rules | map({(.id): .defaultConfiguration.level}) | add // {}) as $lvl
+            | .results[] | select((.level // $lvl[.ruleId]) == "error")'
+          errors=$(jq "[$filter] | length" semgrep.sarif)
+          echo "Semgrep ERROR-severity findings: $errors"
+          if [ "$errors" -gt 0 ]; then
+            jq -r "$filter"' | "::error file=\(.locations[0].physicalLocation.artifactLocation.uri),line=\(.locations[0].physicalLocation.region.startLine)::\(.ruleId)"' semgrep.sarif
+            exit 1
+          fi
