@@ -8,12 +8,14 @@ on:
     paths:
       - '**/*.tf'
       - '**/*.tfvars'
+      - '.tflint.hcl'
       - '.github/workflows/terraform-lint.yml'
   pull_request:
     branches: [main]
     paths:
       - '**/*.tf'
       - '**/*.tfvars'
+      - '.tflint.hcl'
       - '.github/workflows/terraform-lint.yml'
 
 jobs:
@@ -38,13 +40,16 @@ jobs:
       - name: Setup TFLint
         uses: terraform-linters/setup-tflint@6ffdbaa3be476b3431f7275c26966ef32ff60337 # v6.3.2
         with:
-          tflint_version: latest
+          tflint_version: v0.66.0
 
       - name: Show TFLint version
         run: tflint --version
 
+      # --recursive is required: there are no .tf files at the repo root, so a plain
+      # `tflint` run checks nothing. With --recursive, tflint looks for .tflint.hcl
+      # in each module directory, so point it at the root config explicitly.
       - name: Init TFLint
-        run: tflint --init
+        run: tflint --init --config "$GITHUB_WORKSPACE/.tflint.hcl"
 
       - name: Run TFLint
-        run: tflint -f compact
+        run: tflint --recursive --config "$GITHUB_WORKSPACE/.tflint.hcl" -f compact

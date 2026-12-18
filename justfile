@@ -81,6 +81,12 @@ tf-init dir options="":
 	source bin/do-creds.sh "{{dir}}" # also chdir's
 	tofu init {{options}}
 
+# lint every module with tflint, matching CI
+[group('terraform')]
+tflint:
+	tflint --init --config "{{justfile_directory()}}/.tflint.hcl"
+	tflint --recursive --config "{{justfile_directory()}}/.tflint.hcl" -f compact
+
 # terraform-docs manually (tf-apply includes this)
 [group('terraform')]
 tf-docs dir:

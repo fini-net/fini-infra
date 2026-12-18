@@ -34,3 +34,8 @@ output "github_branch" {
   description = "The GitHub branch being deployed"
   value       = var.github_branch
 }
+
+output "environment" {
+  description = "Environment name"
+  value       = var.environment
+}
