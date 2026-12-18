@@ -20,6 +20,13 @@
       "matchStrings": ["PYFLAKES_VERSION:\\s*(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
       "datasourceTemplate": "pypi",
       "depNameTemplate": "pyflakes"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["^\\.github/workflows/terraform-lint\\.ya?ml$"],
+      "matchStrings": ["tflint_version:\\s*(?<currentValue>v\\d+\\.\\d+\\.\\d+)"],
+      "datasourceTemplate": "github-releases",
+      "depNameTemplate": "terraform-linters/tflint"
     }
   ],
   "packageRules": [

@@ -64,6 +64,7 @@ No modules.
 | app\_id | The ID of the app |
 | app\_urn | The URN of the app |
 | default\_ingress | The default URL to access the app |
+| environment | Environment name |
 | github\_branch | The GitHub branch being deployed |
 | github\_repo | The GitHub repository used as source |
 | live\_url | The live URL of the app |

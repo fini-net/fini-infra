@@ -56,7 +56,6 @@ just tf-import l5_compute/mon-nagios digitalocean_droplet.mon_nagios <droplet-id
 
 ### Variables
 
-- `droplet_name` - Name of the droplet (default: "mon00")
 - `hostname` - FQDN for the server (default: "mon00.fini.net")
 
 ### Output Variables
@@ -107,7 +106,6 @@ No modules.
 
 | Name | Description | Type | Default | Required |
 | ---- | ----------- | ---- | ------- | :------: |
-| droplet\_name | Name of the monitoring droplet | `string` | `"mon00"` | no |
 | hostname | Fully qualified domain name for the monitoring server | `string` | `"mon00.fini.net"` | no |
 
 ## Outputs

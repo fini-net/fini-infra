@@ -58,6 +58,7 @@ No modules.
 | app\_urn | The URN of the app |
 | custom\_domains | All custom domains configured for the app (includes primary domain and all aliases with www) |
 | default\_ingress | The default URL to access the app |
+| environment | Environment name |
 | github\_branch | The GitHub branch being deployed |
 | github\_repo | The GitHub repository used as source |
 | live\_url | The live URL of the app |

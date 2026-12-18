@@ -49,3 +49,8 @@ output "log_destination_index" {
   description = "OpenSearch index name for log forwarding"
   value       = data.terraform_remote_state.logs_search.outputs.app_platform_index
 }
+
+output "environment" {
+  description = "Environment name"
+  value       = var.environment
+}
