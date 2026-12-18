@@ -57,6 +57,8 @@ jobs:
         env:
           PKR_VAR_deploy_public_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyForCIValidationOnly"
           PKR_VAR_snapshot_name: "ci-validation"
+          # Placeholder for `packer validate`, not a real credential.
+          # kics-scan ignore-line
           PKR_VAR_digitalocean_token: "fake-token-for-ci-validation"
 
       - name: Packer Format Check
