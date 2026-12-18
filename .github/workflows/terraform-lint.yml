@@ -24,18 +24,39 @@ jobs:
     permissions:
       contents: read
     steps:
+      - name: Harden the runner (Audit all outbound calls)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Setup Terraform
-        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+      - name: Setup OpenTofu
+        uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
         with:
-          terraform_version: ~1.17.0
+          tofu_version: 1.13.12
+          tofu_wrapper: false
 
-      - name: Terraform Format Check
-        run: terraform fmt -check -recursive
+      - name: OpenTofu Format Check
+        run: tofu fmt -check -recursive
+
+      # Validate every module without a backend or credentials: init only
+      # downloads providers, and validate checks syntax and internal consistency.
+      - name: OpenTofu Validate
+        run: |
+          status=0
+          while IFS= read -r dir; do
+            echo "::group::$dir"
+            if ! (cd "$dir" && tofu init -backend=false -input=false && tofu validate); then
+              echo "::error::tofu validate failed in $dir"
+              status=1
+            fi
+            echo "::endgroup::"
+          done < <(find . -name '*.tf' -not -path '*/.terraform/*' -exec dirname {} \; | sort -u)
+          exit "$status"
 
       - name: Setup TFLint
         uses: terraform-linters/setup-tflint@6ffdbaa3be476b3431f7275c26966ef32ff60337 # v6.3.2
