@@ -1,14 +1,18 @@
 name: TruffleHog
 
 # Overlaps gitleaks on purpose: TruffleHog also checks whether a found secret
-# still works, so verified hits are high-signal. Scans the commits in each
-# push or PR; fails only on secrets that are verified live or can't be checked.
+# still works, so verified hits are high-signal. Pushes and PRs scan just their
+# commits; scheduled and manual runs scan the full history. Fails only on secrets
+# that are verified live or can't be checked.
 
 on:
   push:
     branches: ["main"]
   pull_request:
     branches: ["main"]
+  # Weekly full-history scan, so new detectors get applied to old commits.
+  schedule:
+    - cron: '5 8 * * 3'
   workflow_dispatch:
 
 # global permissions

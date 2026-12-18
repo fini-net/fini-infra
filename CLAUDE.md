@@ -138,7 +138,8 @@ GitHub Actions workflows run on push/PR to main (most are filtered by path):
   weekly run. Advanced setup, so CodeQL "default setup" must stay off in repo settings
 - **gitleaks.yml** - Secret scanning across commits
 - **trufflehog.yml** - Second secret scanner that checks whether found secrets still work;
-  fails only on verified or uncheckable secrets in the pushed or PR commits
+  fails only on verified or uncheckable secrets. Push/PR runs scan their commits; the weekly
+  and manual runs scan full history
 - **dependency-review.yml** - PR-only check that fails on dependency changes adding
   high-severity vulnerabilities (mostly Renovate's action bumps here)
 - **zizmor.yml** - GitHub Actions workflow security analysis
