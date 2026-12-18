@@ -40,8 +40,9 @@ jobs:
           enable_jobs_summary: true
 
       - name: Upload SARIF file
-        # Upload findings even when KICS fails the job on high-severity results.
-        if: success() || failure()
+        # Upload findings even when KICS fails the job on high-severity results,
+        # but skip if KICS crashed before writing a report, so the real error shows.
+        if: (success() || failure()) && hashFiles('kics-results/results.sarif') != ''
         uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           sarif_file: kics-results/results.sarif
