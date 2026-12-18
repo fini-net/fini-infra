@@ -48,6 +48,16 @@ resource "digitalocean_app" "activity_graph" {
         type  = "SECRET"
         scope = "RUN_TIME"
       }
+
+      # Instance-wide default for the &timezone= URL param, so the graph's
+      # day rolls over at local midnight instead of UTC midnight
+      # (fini-net/github-readme-activity-graph#13).
+      env {
+        key   = "TIMEZONE"
+        value = var.timezone
+        type  = "GENERAL"
+        scope = "RUN_TIME"
+      }
     }
   }
 }

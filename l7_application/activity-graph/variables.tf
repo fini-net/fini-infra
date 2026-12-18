@@ -46,3 +46,9 @@ variable "instance_size_slug" {
   type        = string
   default     = "apps-s-1vcpu-0.5gb"
 }
+
+variable "timezone" {
+  description = "IANA timezone for the instance-wide day-rollover default (TIMEZONE env); URLs with an explicit &timezone= still win, and empty/invalid means UTC"
+  type        = string
+  default     = "America/Los_Angeles"
+}

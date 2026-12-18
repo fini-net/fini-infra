@@ -12,6 +12,11 @@ token from 1Password (item `github-activity-graph-token` in vault `Private`)
 and configures it as a DO App Platform `SECRET`/`RUN_TIME` env var — it is
 never stored in code or version control.
 
+The `TIMEZONE` env var (from the `timezone` variable, default
+`America/Los_Angeles`) is the instance-wide default for the `&timezone=` URL
+param, so every graph rolls its day over at local midnight instead of UTC
+midnight. URLs with an explicit `&timezone=` still win.
+
 See [chicks-net/www-chicks-net#371](https://github.com/chicks-net/www-chicks-net/issues/371)
 for the full self-hosting rationale.
 
@@ -55,6 +60,7 @@ No modules.
 | http\_port | Port the service listens on (DO injects this as PORT env) | `number` | `5100` | no |
 | instance\_size\_slug | DO App Platform instance size ($5/mo, 512 MiB, 1 shared vCPU) | `string` | `"apps-s-1vcpu-0.5gb"` | no |
 | region | DigitalOcean region for the App Platform app | `string` | `"nyc"` | no |
+| timezone | IANA timezone for the instance-wide day-rollover default (TIMEZONE env); URLs with an explicit &timezone= still win, and empty/invalid means UTC | `string` | `"America/Los_Angeles"` | no |
 
 ## Outputs
 
