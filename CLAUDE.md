@@ -91,7 +91,7 @@ The justfile imports modules from `.just/` directory (`gh-process.just` for GitH
 - `just shellcheck` - Extract and lint all bash scripts from justfiles
 - `markdownlint-cli2 **/*.md` - Lint markdown files
 - `tofu fmt -check -recursive` - Check Terraform formatting
-- `tflint` - Lint Terraform code
+- `just tflint` - Lint every Terraform module (matches CI)
 - `checkov` - Security scanning
 
 ## Development Workflow
@@ -113,15 +113,34 @@ The justfile imports modules from `.just/` directory (`gh-process.just` for GitH
 
 ## CI/CD Pipeline
 
-GitHub Actions workflows run on push/PR to main:
+GitHub Actions workflows run on push/PR to main (most are filtered by path):
 
-- **terraform-lint.yml** - Terraform formatting and TFLint validation
-- **checkov.yml** - Security scanning with SARIF upload to GitHub Security tab
+**Linting and validation:**
+
+- **terraform-lint.yml** - `tofu fmt` check, `tofu validate` on every module (no backend
+  or credentials), and recursive TFLint with the root `.tflint.hcl`
+- **packer-lint.yml** - ShellCheck on provisioner scripts, `packer validate` and `packer fmt`
 - **markdownlint.yml** - Markdown standards enforcement (markdownlint-cli2)
 - **actionlint.yml** - GitHub Actions workflow validation
+- **renovate-validate.yml** - Validates `.github/renovate.json`
+
+**Security scanning** (SARIF results land in the GitHub Security tab):
+
+- **checkov.yml** - Infrastructure-as-code security scanning
+- **gitleaks.yml** - Secret scanning across commits
+- **zizmor.yml** - GitHub Actions workflow security analysis
+- **scorecards.yml** - OpenSSF Scorecard supply-chain checks (push to main, weekly, branch
+  protection changes)
+
+**Automation:**
+
 - **claude.yml** - Claude Code integration
 - **claude-code-review.yml** - Automated AI code reviews (comments visible via `just pr_checks`)
 - **auto-assign.yml** - Auto-assign PRs to repository owner
+- **release.yml** - Publishes a GitHub release when a `v*` tag is pushed
+
+Repo-level GitHub settings also cover secret scanning with push protection, and
+Dependabot alerts (alerts only; Renovate opens all update PRs).
 
 ## Configuration
 
