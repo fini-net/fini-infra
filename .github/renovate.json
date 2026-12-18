@@ -36,6 +36,13 @@
       "depNameTemplate": "opentofu/opentofu",
       "extractVersionTemplate": "^v(?<version>.*)$",
       "versioningTemplate": "semver"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["^\\.github/workflows/trufflehog\\.ya?ml$"],
+      "matchStrings": ["version:\\s*(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
+      "datasourceTemplate": "docker",
+      "depNameTemplate": "ghcr.io/trufflesecurity/trufflehog"
     }
   ],
   "packageRules": [
@@ -69,6 +76,13 @@
       "matchDepNames": ["bridgecrewio/checkov-action"],
       "overrideDatasource": "git-refs",
       "overridePackageName": "https://github.com/bridgecrewio/checkov-action"
+    },
+    {
+      "description": "Bump the TruffleHog container pin alongside its action",
+      "matchDepNames": ["ghcr.io/trufflesecurity/trufflehog"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "minimumReleaseAge": "3 days",
+      "groupName": "GitHub Actions (minor/patch)"
     },
     {
       "matchDepNames": ["rhysd/actionlint", "pyflakes"],
