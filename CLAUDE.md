@@ -127,6 +127,9 @@ GitHub Actions workflows run on push/PR to main (most are filtered by path):
 **Security scanning** (SARIF results land in the GitHub Security tab):
 
 - **checkov.yml** - Infrastructure-as-code security scanning
+- **kics.yml** - Second infrastructure-as-code scanner (Checkmarx KICS, different rule set
+  than Checkov); fails on high severity. Suppress false positives inline with
+  `# kics-scan ignore-line` plus a comment saying why
 - **gitleaks.yml** - Secret scanning across commits
 - **zizmor.yml** - GitHub Actions workflow security analysis
 - **scorecards.yml** - OpenSSF Scorecard supply-chain checks (push to main, weekly, branch
