@@ -16,6 +16,14 @@ dependancies.  Inconceivable!
 
 ## Static Web Serving
 
+Retired design, kept for reference. This was the DigitalOcean CDN plus
+Spaces setup for `www.bettywalls.com`, and it fought me every step of the
+way. App Platform ([`app-fini-domain-trust`](../../l6_ingress/app-fini-domain-trust))
+won that fight easily, so the module was removed. If you want to try the
+CDN route anyway, the
+[last version of the code](https://github.com/fini-net/fini-infra/tree/e75b58bc9d06325d371494326e78199bc0b3b318/l6_ingress/cdn-fini-domain-trust)
+still lives in git history.
+
 ![diagram for static web serving](fini_static_web_serving.png)
 
 ## Authelia SSO
