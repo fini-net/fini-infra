@@ -18,7 +18,7 @@ The project follows a structured 7-layer approach:
 - **l2_network** - VPCs, subnets, networking components
 - **l3_permissions** - Fine-grained access controls
 - **l4_data** - Databases, object stores, message queues (contains: tfstate,
-  logs-cdn, web-content)
+  logs-cdn)
 - **l5_compute** - Virtual machines, containers
 - **l6_ingress** - Load balancers, CDNs, edge services
 - **l7_application** - Application-specific resources
@@ -101,10 +101,8 @@ The justfile imports modules from `.just/` directory (`gh-process.just` for GitH
 3. **Merge**: `just merge` performs squash merge, deletes branch, returns to main
 4. **1Password Authentication**: Must be signed in to 1Password CLI (`op signin`) before running Terraform commands, and the 1Password desktop app must be running/unlocked for the onepassword provider (v3)
 5. Active Terraform code exists in:
-   - `l1_privilege/do-spaces-keys/` - DigitalOcean Spaces access key management
    - `l4_data/tfstate/` - Remote state backend configuration
    - `l4_data/logs-cdn/` - CDN logging storage
-   - `l4_data/web-content/` - Static web content storage
    - `l6_ingress/app-fini-domain-trust/` - DigitalOcean App Platform domain configuration
    - `l6_ingress/app-www-fini-net/` - DigitalOcean App Platform static site for `www.fini.net` (Hugo output committed in `fini-net/www-fini-net`)
    - `l7_application/hund-status/` - Hund.io status page integration (experimental)
