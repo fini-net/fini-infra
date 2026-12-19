@@ -63,14 +63,18 @@ resource "digitalocean_app" "www_static_site" {
       environment_slug = "html"
       error_document   = var.error_document
 
-      # Log forwarding to OpenSearch cluster
-      # NOTE: log_destination is not yet supported in the Terraform provider.
-      # Configure it with the DigitalOcean Control Panel or doctl, using the
-      # log_destination_* outputs, the same way as app-fini-domain-trust.
+      # Log forwarding to the fini-logs-search OpenSearch cluster
+      # NOTE: not possible for static sites today. As of provider v2.113.0,
+      # log_destination only exists on service, worker, job and function
+      # components, and godo's AppStaticSiteSpec has no LogDestinations field
+      # either, so this looks like an App Platform limit, not just a provider
+      # gap. Tracked in:
+      # https://github.com/digitalocean/terraform-provider-digitalocean/issues/1478
+      # If static sites ever get support, the block would look like this:
       #
       # log_destination {
       #   name = "fini-logs-search"
-      #   opensearch {
+      #   open_search {
       #     cluster_name = data.terraform_remote_state.logs_search.outputs.cluster_id
       #     index_name   = data.terraform_remote_state.logs_search.outputs.app_platform_index
       #     basic_auth {

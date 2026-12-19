@@ -8,6 +8,13 @@ projects.
 
 ![app platform architecture](../../architecture/diagrams/digitalocean_app_platform_static_site.png)
 
+## Log forwarding
+
+Static sites can't forward logs to `fini-logs-search` yet. See
+[terraform-provider-digitalocean#1478][tfp-1478] and the note in `main.tf`.
+
+[tfp-1478]: https://github.com/digitalocean/terraform-provider-digitalocean/issues/1478
+
 <!-- BEGIN_TF_DOCS -->
 ## Requirements
 

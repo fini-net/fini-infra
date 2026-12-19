@@ -29,9 +29,19 @@ ships the HTML. Every push to `main` redeploys.
    - `fini.net` can't be a CNAME at the apex, so it needs whatever App
      Platform shows for the domain in the control panel (an ALIAS/ANAME
      record if the provider supports one).
-1. Set up log forwarding to `fini-logs-search` in the control panel or with
-   `doctl`, using the `log_destination_*` outputs, since the provider doesn't
-   support `log_destination` yet.
+
+## Log forwarding
+
+Forwarding logs to `fini-logs-search` isn't possible yet. The provider (as of
+v2.113.0) only offers `log_destination` on service, worker, job and function
+components, not `static_site`. DigitalOcean's Go client (godo) doesn't have the
+field for static sites either, so the control panel and `doctl` probably can't
+do it. That makes this look like an App Platform limit, not just a provider
+gap. It's tracked in
+[terraform-provider-digitalocean#1478][tfp-1478]. The `log_destination_*`
+outputs are there for when that changes.
+
+[tfp-1478]: https://github.com/digitalocean/terraform-provider-digitalocean/issues/1478
 
 <!-- BEGIN_TF_DOCS -->
 ## Requirements
