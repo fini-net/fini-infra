@@ -107,6 +107,7 @@ The justfile imports modules from `.just/` directory (`gh-process.just` for GitH
    - `l4_data/web-content/` - Static web content storage
    - `l6_ingress/cdn-fini-domain-trust/` - CDN configuration and domain trust setup
    - `l6_ingress/app-fini-domain-trust/` - DigitalOcean App Platform domain configuration
+   - `l6_ingress/app-www-fini-net/` - DigitalOcean App Platform static site for `www.fini.net` (Hugo output committed in `fini-net/www-fini-net`)
    - `l7_application/hund-status/` - Hund.io status page integration (experimental)
 6. **Terraform State Backend**: Uses DigitalOcean Spaces (S3-compatible) with state locking via lockfile
 7. DigitalOcean and 1Password providers are pre-configured in all layer directories
