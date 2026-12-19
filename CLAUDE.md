@@ -103,6 +103,7 @@ The justfile imports modules from `.just/` directory (`gh-process.just` for GitH
 5. Active Terraform code exists in:
    - `l4_data/tfstate/` - Remote state backend configuration
    - `l4_data/logs-cdn/` - CDN logging storage
+   - `l5_compute/dev04/` - `dev04.fini.net` dev droplet on the hardened Debian image
    - `l6_ingress/app-fini-domain-trust/` - DigitalOcean App Platform domain configuration
    - `l6_ingress/app-www-fini-net/` - DigitalOcean App Platform static site for `www.fini.net` (Hugo output committed in `fini-net/www-fini-net`)
    - `l7_application/hund-status/` - Hund.io status page integration (experimental)
