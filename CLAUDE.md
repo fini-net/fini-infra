@@ -101,7 +101,6 @@ The justfile imports modules from `.just/` directory (`gh-process.just` for GitH
 3. **Merge**: `just merge` performs squash merge, deletes branch, returns to main
 4. **1Password Authentication**: Must be signed in to 1Password CLI (`op signin`) before running Terraform commands, and the 1Password desktop app must be running/unlocked for the onepassword provider (v3)
 5. Active Terraform code exists in:
-   - `l1_privilege/do-spaces-keys/` - DigitalOcean Spaces access key management
    - `l4_data/tfstate/` - Remote state backend configuration
    - `l4_data/logs-cdn/` - CDN logging storage
    - `l6_ingress/app-fini-domain-trust/` - DigitalOcean App Platform domain configuration
