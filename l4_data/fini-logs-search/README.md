@@ -204,6 +204,7 @@ No modules.
 | Name | Description | Type | Default | Required |
 | ---- | ----------- | ---- | ------- | :------: |
 | allowed\_ips | List of IP addresses allowed to connect to the OpenSearch cluster (only used if enable\_firewall=true) | `list(string)` | `[]` | no |
+| cluster\_enabled | Create the OpenSearch cluster and everything on it. Parked (false) to stop paying for it until there's time to use it; see README for how to bring it back. | `bool` | `false` | no |
 | cluster\_name | Name of the OpenSearch cluster | `string` | `"fini-logs-search"` | no |
 | enable\_firewall | Enable firewall/trusted sources (WARNING: disables App Platform log forwarding) | `bool` | `false` | no |
 | environment | Environment name (dev, staging, prod) | `string` | `"prod"` | no |
