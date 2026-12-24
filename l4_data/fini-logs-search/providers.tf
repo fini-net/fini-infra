@@ -57,11 +57,13 @@ provider "digitalocean" {
 }
 
 # OpenSearch provider for managing indices, ISM policies, and index templates
-# Note: This provider connects to the OpenSearch cluster after it's created
+# Note: This provider connects to the OpenSearch cluster after it's created.
+# While the cluster is parked there are no opensearch resources, so the
+# placeholder URL is never contacted.
 provider "opensearch" {
-  url               = "https://${digitalocean_database_cluster.logs_search.host}:${digitalocean_database_cluster.logs_search.port}"
-  username          = digitalocean_database_cluster.logs_search.user
-  password          = digitalocean_database_cluster.logs_search.password
+  url               = local.logs_search != null ? "https://${local.logs_search.host}:${local.logs_search.port}" : "https://opensearch.disabled.invalid"
+  username          = try(local.logs_search.user, null)
+  password          = try(local.logs_search.password, null)
   sign_aws_requests = false
   insecure          = false
 

@@ -2,6 +2,8 @@
 
 # ISM Policy for application logs with retention and rollover
 resource "opensearch_ism_policy" "app_logs_policy" {
+  count = var.cluster_enabled ? 1 : 0
+
   policy_id = "app-logs-retention-policy"
   body = jsonencode({
     policy = {
@@ -84,6 +86,8 @@ resource "opensearch_ism_policy" "app_logs_policy" {
 
 # Index template for application logs
 resource "opensearch_index_template" "app_logs_template" {
+  count = var.cluster_enabled ? 1 : 0
+
   name = "app-logs-template"
   body = jsonencode({
     index_patterns = ["app-logs-*"]
@@ -98,7 +102,7 @@ resource "opensearch_index_template" "app_logs_template" {
 
           plugins = {
             index_state_management = {
-              policy_id      = opensearch_ism_policy.app_logs_policy.policy_id
+              policy_id      = opensearch_ism_policy.app_logs_policy[0].policy_id
               rollover_alias = "app-logs"
             }
           }
@@ -155,6 +159,8 @@ resource "opensearch_index_template" "app_logs_template" {
 
 # Create initial index with write alias
 resource "opensearch_index" "app_logs_initial" {
+  count = var.cluster_enabled ? 1 : 0
+
   name = "app-logs-000001"
 
   # The index will use the template settings
