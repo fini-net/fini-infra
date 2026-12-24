@@ -1,5 +1,11 @@
 # variables.tf
 
+variable "cluster_enabled" {
+  description = "Create the OpenSearch cluster and everything on it. Parked (false) to stop paying for it until there's time to use it; see README for how to bring it back."
+  type        = bool
+  default     = false
+}
+
 variable "region" {
   description = "DigitalOcean region for the OpenSearch cluster"
   type        = string

@@ -3,6 +3,27 @@
 DigitalOcean Managed OpenSearch cluster for ingesting and searching application logs
 from the App Platform applications.
 
+## Parked
+
+The cluster is turned off (`cluster_enabled = false`) so we quit paying for it until
+there's time to do something useful with it. App Platform static sites can't forward
+logs yet anyway (see the NOTE in the `l6_ingress/app-*` modules). The code stays put and
+every output still exists, just as `null`, so the `terraform_remote_state` readers in
+`l6_ingress` keep working.
+
+To bring it back, set `cluster_enabled` to `true` in `variables.tf`. Then create the
+cluster before anything else, so the opensearch provider has a real host to talk to:
+
+```bash
+just tf-init l4_data/fini-logs-search
+cd l4_data/fini-logs-search && source ../../bin/do-creds.sh && \
+  tofu apply -target='digitalocean_database_cluster.logs_search'
+just tf-apply l4_data/fini-logs-search
+```
+
+The new cluster starts out empty. The ISM policy, index template and initial index get
+recreated, but any old logs are gone.
+
 ## Overview
 
 This module provisions a small OpenSearch cluster designed to receive and index logs
