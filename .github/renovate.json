@@ -7,7 +7,7 @@
   "customManagers": [
     {
       "customType": "regex",
-      "managerFilePatterns": ["^\\.github/workflows/actionlint\\.ya?ml$"],
+      "managerFilePatterns": ["/^\\.github\\/workflows\\/actionlint\\.ya?ml$/"],
       "matchStrings": ["ACTIONLINT_VERSION:\\s*(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
       "datasourceTemplate": "github-releases",
       "depNameTemplate": "rhysd/actionlint",
@@ -16,21 +16,21 @@
     },
     {
       "customType": "regex",
-      "managerFilePatterns": ["^\\.github/workflows/actionlint\\.ya?ml$"],
+      "managerFilePatterns": ["/^\\.github\\/workflows\\/actionlint\\.ya?ml$/"],
       "matchStrings": ["PYFLAKES_VERSION:\\s*(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
       "datasourceTemplate": "pypi",
       "depNameTemplate": "pyflakes"
     },
     {
       "customType": "regex",
-      "managerFilePatterns": ["^\\.github/workflows/terraform-lint\\.ya?ml$"],
+      "managerFilePatterns": ["/^\\.github\\/workflows\\/terraform-lint\\.ya?ml$/"],
       "matchStrings": ["tflint_version:\\s*(?<currentValue>v\\d+\\.\\d+\\.\\d+)"],
       "datasourceTemplate": "github-releases",
       "depNameTemplate": "terraform-linters/tflint"
     },
     {
       "customType": "regex",
-      "managerFilePatterns": ["^\\.github/workflows/terraform-lint\\.ya?ml$"],
+      "managerFilePatterns": ["/^\\.github\\/workflows\\/terraform-lint\\.ya?ml$/"],
       "matchStrings": ["tofu_version:\\s*(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
       "datasourceTemplate": "github-releases",
       "depNameTemplate": "opentofu/opentofu",
@@ -39,7 +39,7 @@
     },
     {
       "customType": "regex",
-      "managerFilePatterns": ["^\\.github/workflows/trufflehog\\.ya?ml$"],
+      "managerFilePatterns": ["/^\\.github\\/workflows\\/trufflehog\\.ya?ml$/"],
       "matchStrings": ["version:\\s*(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
       "datasourceTemplate": "docker",
       "depNameTemplate": "ghcr.io/trufflesecurity/trufflehog"
