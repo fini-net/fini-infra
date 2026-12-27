@@ -131,7 +131,7 @@ writes the addresses in the Packer variable `trusted_admin_ips` into
 | `01-users.sh` | 5.4, 5.5 | Create `deploy` user with `NOPASSWD: ALL` sudo, SSH key-only access |
 | `02-packages.sh` | 2.2, 2.3 | Remove unnecessary packages/services, install hardening tools, upgrade OpenSSH from trixie-backports |
 | `03-ssh-hardening.sh` | 5.2 | SSH with key-only logins, strong ciphers/MACs/KEX, and the post-quantum exchange first |
-| `04-sysctl.sh` | 3.1, 1.1 | Kernel params, disable unused filesystems |
+| `04-sysctl.sh` | 3.1, 3.2, 1.1 | Kernel params, including strict reverse-path filtering on every interface; disable unused filesystems |
 | `05-file-permissions.sh` | 1.1, 1.7, 4.1 | File perms, `/tmp` mount options, login banners |
 | `06-pam.sh` | 5.3, 5.4 | Password quality, lockout, expiration, PAM config |
 | `07-auditd.sh` | 4.1 | Audit logging rules and configuration (immutable — rule changes require reboot) |
