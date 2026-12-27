@@ -81,6 +81,22 @@ if [[ "$tmp_mount_options" != *noexec* ]] \
     exit 1
 fi
 
+# CIS 3.2.8 - Reverse-path filtering has to be strict (1) where it takes
+# effect: on each interface. The kernel uses the looser of the "all" value
+# and an interface's own value, and Debian 13's systemd sets every interface
+# to loose (2) before 04-sysctl.sh is applied, so a correct "all" value by
+# itself proves nothing.
+rp_filter_loose=""
+for rp_filter_file in /proc/sys/net/ipv4/conf/*/rp_filter; do
+    interface=${rp_filter_file#/proc/sys/net/ipv4/conf/}
+    interface=${interface%/rp_filter}
+    [[ "$(cat "$rp_filter_file")" == 1 ]] || rp_filter_loose+="${interface} "
+done
+[[ -z "$rp_filter_loose" ]] || {
+    echo "ERROR: reverse-path filtering is not strict (1) on: ${rp_filter_loose}" >&2
+    exit 1
+}
+
 # Automatic security updates (CIS 2.1) have to match real archives. The
 # origin patterns written by 10-unattended-upgrades.sh are matched on
 # origin, label and codename, which apt takes straight from each archive's

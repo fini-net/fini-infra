@@ -44,6 +44,12 @@ net.ipv4.icmp_echo_ignore_broadcasts = 1
 net.ipv4.icmp_ignore_bogus_error_responses = 1
 
 # CIS 3.2.8 - Enable RFC-recommended source validation
+# The wildcard line is the one that matters. The kernel uses the looser of
+# the "all" value and an interface's own value, and Debian 13's systemd sets
+# every interface to the loose mode (2) in /usr/lib/sysctl.d/50-default.conf
+# before this file is applied. Setting only "all" and "default" therefore
+# left real interfaces loose.
+net.ipv4.conf.*.rp_filter = 1
 net.ipv4.conf.all.rp_filter = 1
 net.ipv4.conf.default.rp_filter = 1
 
