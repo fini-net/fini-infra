@@ -21,7 +21,14 @@ variable "size" {
 variable "base_image" {
   description = "DigitalOcean image slug for the base OS"
   type        = string
-  default     = "debian-12-x64"
+  default     = "debian-13-x64"
+}
+
+variable "trusted_admin_ips" {
+  description = "Comma- or space-separated admin IPs that fail2ban must never ban (ignoreip); just packer-build reads it from 1Password"
+  type        = string
+  sensitive   = true
+  default     = ""
 }
 
 variable "ssh_keypair_name" {

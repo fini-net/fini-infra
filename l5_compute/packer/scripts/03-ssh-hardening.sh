@@ -11,7 +11,7 @@ chmod 755 /etc/ssh
 chmod 600 /etc/ssh/ssh_host_*_key
 chmod 644 /etc/ssh/ssh_host_*_key.pub
 
-# CIS 5.2.2 - Ensure SSH Protocol is set to 2 (default on Debian 12; Protocol 1 removed in OpenSSH 7.6)
+# CIS 5.2.2 - Ensure SSH Protocol is set to 2 (Protocol 1 was removed in OpenSSH 7.6)
 # CIS 5.2.3 - Ensure SSH LogLevel is set to INFO
 # CIS 5.2.4 - Ensure SSH root login is disabled (done in 11-lockdown.sh)
 # CIS 5.2.5 - Ensure SSH PermitEmptyPasswords is disabled
@@ -47,7 +47,11 @@ MaxSessions 10
 X11Forwarding no
 Ciphers chacha20-poly1305@openssh.com,aes256-gcm@openssh.com,aes128-gcm@openssh.com,aes256-ctr,aes192-ctr,aes128-ctr
 MACs hmac-sha2-512-etm@openssh.com,hmac-sha2-256-etm@openssh.com,hmac-sha2-512,hmac-sha2-256
-KexAlgorithms curve25519-sha256,curve25519-sha256@libssh.org,diffie-hellman-group16-sha512,diffie-hellman-group18-sha512
+# Post-quantum key exchange first (OpenSSH 10.0+, installed from
+# trixie-backports in 02-packages.sh), then the classic curves as
+# fallbacks. OpenSSH 10 prefers these by default; naming them keeps a
+# later change to the defaults from quietly dropping PQ from the image.
+KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512,curve25519-sha256,curve25519-sha256@libssh.org,diffie-hellman-group16-sha512,diffie-hellman-group18-sha512
 EOF
 
 chmod 644 "$SSHD_CONFIG_DIR/hardening.conf"

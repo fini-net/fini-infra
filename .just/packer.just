@@ -1,10 +1,11 @@
 # Packer image build recipes for fini-infra
 
-pk_dir       := "l5_compute/packer"
-pk_op_vault  := "Private"
-pk_pubkey    := "deploy-ssh-key-fini"
+pk_dir         := "l5_compute/packer"
+pk_op_vault    := "Private"
+pk_pubkey      := "deploy-ssh-key-fini"
+pk_trusted_ips := "trusted-admin-ips-fini"
 
-# build the hardened Debian 12 image
+# build the hardened Debian 13 image
 [group('packer')]
 packer-build:
     #!/usr/bin/env bash
@@ -19,8 +20,21 @@ packer-build:
         exit 1
     fi
 
+    # read the trusted admin IPs for fail2ban's ignoreip from 1Password
+    # (issue #213). The repo is public, so the addresses are never
+    # committed. A missing item or an empty value stops the build:
+    # shipping an image without them would silently drop the protection.
+    TRUSTED_IPS=$(op read "op://{{pk_op_vault}}/{{pk_trusted_ips}}/credential") || {
+        echo "{{RED}}ERROR: Could not read trusted admin IPs from 1Password item '{{pk_trusted_ips}}'{{NORMAL}}"
+        exit 1
+    }
+    if [[ -z "$TRUSTED_IPS" ]]; then
+        echo "{{RED}}ERROR: No trusted admin IPs in 1Password item '{{pk_trusted_ips}}'{{NORMAL}}"
+        exit 1
+    fi
+
     # derive snapshot version from git tags (required — untagged builds
-    # would be invisible to `packer-check`, which matches cis-level1|fini-debian12)
+    # would be invisible to `packer-check`, which matches cis-level1|fini-debian)
     GIT_TAG=$(git describe --tags --abbrev=0 2>/dev/null) || {
         echo "{{RED}}ERROR: no git tag found. Tag the repo before building.{{NORMAL}}"
         exit 1
@@ -33,7 +47,7 @@ packer-build:
     mkdir -p "$LOG_DIR"
     LOG_FILE="${LOG_DIR}/packer.log"
 
-    echo "{{BLUE}}Building hardened Debian 12 image...{{NORMAL}}"
+    echo "{{BLUE}}Building hardened Debian 13 image...{{NORMAL}}"
     echo "  Snapshot name: ${SNAPSHOT_NAME}"
     echo "  Log file:      ${LOG_FILE}"
 
@@ -42,6 +56,7 @@ packer-build:
     export PKR_VAR_deploy_public_key="$DEPLOY_PUB_KEY"
     export PKR_VAR_digitalocean_token="$DIGITALOCEAN_TOKEN"
     export PKR_VAR_snapshot_name="$SNAPSHOT_NAME"
+    export PKR_VAR_trusted_admin_ips="$TRUSTED_IPS"
 
     cd {{pk_dir}}
     packer init .
@@ -51,7 +66,7 @@ packer-build:
         . 2>&1 | tee "$LOG_FILE"
 
     # Promote the just-built snapshot to "latest" (strips the
-    # fini-debian12-hardened-latest tag from every prior snapshot so only
+    # fini-debian13-hardened-latest tag from every prior snapshot so only
     # the new build carries it). On promote failure we exit nonzero so the
     # operator notices and re-runs `just packer-promote "$SNAPSHOT_NAME"`.
     just packer-promote "$SNAPSHOT_NAME"
@@ -60,14 +75,14 @@ packer-build:
 [group('packer')]
 packer-promote snapshot_name:
     #!/usr/bin/env bash
-    # Apply the fini-debian12-hardened-latest tag to the named snapshot and
+    # Apply the fini-debian13-hardened-latest tag to the named snapshot and
     # strip that tag from every other snapshot. Idempotent; safe to re-run.
     # Invoked automatically by packer-build; can also be called directly to
     # recover from a failed promote — `just packer-promote <snapshot-name>`.
     # shellcheck disable=SC1083
     set -euo pipefail
     NEW_NAME="{{snapshot_name}}"
-    LATEST_TAG="fini-debian12-hardened-latest"
+    LATEST_TAG="fini-debian13-hardened-latest"
     echo "{{GREEN}}Promoting snapshot '${NEW_NAME}' to '${LATEST_TAG}'{{NORMAL}}"
     echo "  - Tagging '${NEW_NAME}' with '${LATEST_TAG}'"
     echo "  - Stripping '${LATEST_TAG}' from all other snapshots"
@@ -135,7 +150,8 @@ packer-promote snapshot_name:
 packer-check:
     #!/usr/bin/env bash
     # Snapshots are intentional build products, not orphans — they're listed
-    # for visibility but never cause a non-zero exit.
+    # for visibility but never cause a non-zero exit. The pattern matches
+    # every generation (fini-debian12, fini-debian13, ...).
     # shellcheck disable=SC1083
     set -euo pipefail
     source bin/do-token.sh
@@ -155,7 +171,7 @@ packer-check:
 
     # Packer-built droplet snapshots are exposed by /v2/snapshots, not
     # /v2/images — `doctl compute image list-user` silently returns none.
-    SNAPSHOTS=$(doctl compute snapshot list --format "ID,Name,Tags" --no-header 2>/dev/null | grep -iE "cis-level1|fini-debian12" || true)
+    SNAPSHOTS=$(doctl compute snapshot list --format "ID,Name,Tags" --no-header 2>/dev/null | grep -iE "cis-level1|fini-debian" || true)
     if [[ -n "$SNAPSHOTS" ]]; then
         echo ""
         echo "{{BLUE}}Existing hardened snapshots (build products, not orphans):{{NORMAL}}"

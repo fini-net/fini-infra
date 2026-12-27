@@ -43,6 +43,10 @@ jobs:
       - name: Packer Init
         working-directory: l5_compute/packer
         run: packer init .
+        env:
+          # Packer asks the GitHub API where to download its plugins, and
+          # the shared runner IPs regularly exhaust the anonymous rate limit.
+          PACKER_GITHUB_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Create placeholder SSH key
         # Packer validate stat()s ssh_private_key_file even without building;
@@ -55,6 +59,7 @@ jobs:
         working-directory: l5_compute/packer
         run: packer validate .
         env:
+          PACKER_GITHUB_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PKR_VAR_deploy_public_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFakeKeyForCIValidationOnly"
           PKR_VAR_snapshot_name: "ci-validation"
           # Placeholder for `packer validate`, not a real credential.
