@@ -17,7 +17,24 @@ if ! findmnt -n -o OPTIONS /tmp 2>/dev/null | grep -qE '(^|,)noexec(,|$)'; then
 Options=mode=1777,strictatime,nosuid,nodev,noexec
 EOF
         systemctl daemon-reload
-        systemctl enable tmp.mount
+        # Debian 13 mounts /tmp as tmpfs from a static tmp.mount (no
+        # [Install] section), which `systemctl enable` refuses; Debian 12
+        # ships the unit disabled, where enabling it is what mounts /tmp
+        # at boot. Enable only what is disabled.
+        if [[ "$(systemctl is-enabled tmp.mount 2>/dev/null || true)" == "disabled" ]]; then
+            systemctl enable tmp.mount
+        fi
+        # The drop-in takes effect the next time the unit mounts /tmp,
+        # which for a droplet built from the snapshot is its first boot.
+        # Remounting during the build would put Packer's own uploads
+        # on a noexec filesystem. While the unit is running, systemd
+        # reports the live mount's options rather than the unit's, so
+        # the merged options cannot be read here; verify instead that
+        # systemd attached the drop-in to the unit.
+        grep -q '/tmp\.mount\.d/hardening\.conf' <<< "$(systemctl show -P DropInPaths tmp.mount)" || {
+            echo "ERROR: tmp.mount drop-in is not attached to the unit" >&2
+            exit 1
+        }
     else
         echo "WARNING: /usr/lib/systemd/system/tmp.mount not found — skipping /tmp hardening" >&2
     fi
@@ -70,7 +87,7 @@ EOF
 chmod 644 /etc/motd
 
 # CIS 1.8 - Ensure system-wide crypto policy uses full FIPS or future
-# (Debian 12 doesn't have system-wide crypto policy like RHEL, skip)
+# (Debian doesn't have a system-wide crypto policy like RHEL, skip)
 
 # CIS 4.1 - Ensure permissions on /etc/passwd are 644
 chmod 644 /etc/passwd

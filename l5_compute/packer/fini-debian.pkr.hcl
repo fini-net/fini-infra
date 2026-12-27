@@ -16,9 +16,9 @@ source "digitalocean" "debian-hardened" {
   ssh_keypair_name = var.ssh_keypair_name
   snapshot_name    = var.snapshot_name
   snapshot_tags = [
-    "fini-debian12-hardened-latest",
+    "fini-debian13-hardened-latest",
     "cis-level1",
-    "debian12",
+    "debian13",
   ]
 }
 
@@ -58,6 +58,9 @@ build {
 
   provisioner "shell" {
     script = "scripts/08-fail2ban.sh"
+    environment_vars = [
+      "TRUSTED_ADMIN_IPS=${var.trusted_admin_ips}",
+    ]
   }
 
   provisioner "shell" {
@@ -75,5 +78,8 @@ build {
   provisioner "shell" {
     script      = "scripts/99-sanity-check.sh"
     pause_after = "5s"
+    environment_vars = [
+      "TRUSTED_ADMIN_IPS=${var.trusted_admin_ips}",
+    ]
   }
 }

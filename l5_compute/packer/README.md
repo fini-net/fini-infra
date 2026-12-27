@@ -1,6 +1,6 @@
-# l5_compute/packer — Hardened Debian 12 Image
+# l5_compute/packer — Hardened Debian 13 Image
 
-Builds a CIS Level 1 hardened Debian 12 (Bookworm) custom image for
+Builds a CIS Level 1 hardened Debian 13 (Trixie) custom image for
 DigitalOcean droplets using HashiCorp Packer.
 
 ## Usage
@@ -15,17 +15,20 @@ just packer-build
 | ---- | ----------- | ------- | :------: |
 | `region` | DigitalOcean region for build droplet | `nyc3` | no |
 | `size` | Droplet size for build | `s-1vcpu-1gb` | no |
-| `base_image` | DigitalOcean image slug | `debian-12-x64` | no |
+| `base_image` | DigitalOcean image slug | `debian-13-x64` | no |
 | `ssh_keypair_name` | DO-registered SSH key name | `deploy-fini` | no |
 | `deploy_public_key` | Public key for deploy user's authorized_keys | - | yes |
+| `trusted_admin_ips` | Admin IPs fail2ban never bans (comma- or space-separated, from 1Password); see "Trusted admin IPs" | - | no |
 | `snapshot_name` | Versioned snapshot name (git tag + timestamp) | - | yes |
 | `digitalocean_token` | DigitalOcean API token (from 1Password) | - | yes |
 
 ## Snapshot Naming
 
-Snapshots are named `{git-tag}-YYYY-MM-DD-HHMM` (e.g., `v1.2.3-2026-06-03-1430`)
-and tagged with `fini-debian12-hardened-latest`, `cis-level1`, and `debian12`
-at build time.
+Snapshots are named `{git-tag}-YYYY-MM-DD-HHMM` (e.g., `v4.7-2026-12-28-0930`)
+and tagged with `fini-debian13-hardened-latest`, `cis-level1`, and `debian13`
+at build time. Snapshots built before the move to Debian 13 carry
+`fini-debian12-hardened-latest` and `debian12` instead, so the last Debian 12
+image stays findable for rollback.
 
 > **Note:** Packer-built droplet snapshots are exposed by the DigitalOcean API
 > under `/v2/snapshots`, not `/v2/images`. `doctl compute image list-user`
@@ -36,17 +39,17 @@ at build time.
 
 `just packer-build` invokes `just packer-promote <snapshot-name>` after every
 successful build. The promote step ensures **exactly one** snapshot — the
-most recent successful build — carries the `fini-debian12-hardened-latest`
-tag:
+most recent successful build — carries the
+`fini-debian13-hardened-latest` tag:
 
-- applies `fini-debian12-hardened-latest` to the just-built snapshot
+- applies `fini-debian13-hardened-latest` to the just-built snapshot
   (defensively, in case it was stripped manually), and
 - removes that tag from every prior snapshot that still has it.
 
-Prior snapshots retain `cis-level1` and `debian12`; only the `latest` tag
-moves forward. If the promote step fails, `packer-build` exits non-zero —
-rerun `just packer-promote <snapshot-name>` by hand to recover (the recipe
-is idempotent).
+Prior snapshots retain `cis-level1` and the `debian12` or `debian13` tag of
+their generation; only the `latest` tag moves forward. If the promote step
+fails, `packer-build` exits non-zero — rerun `just packer-promote
+<snapshot-name>` by hand to recover (the recipe is idempotent).
 
 ## Spinning Up a Droplet from a Snapshot
 
@@ -55,9 +58,9 @@ is idempotent).
 source bin/do-token.sh
 export DIGITALOCEAN_ACCESS_TOKEN="$DIGITALOCEAN_TOKEN"
 
-# list snapshots tagged fini-debian12-hardened-latest (returns exactly one row)
+# list snapshots tagged fini-debian13-hardened-latest (returns exactly one row)
 doctl compute snapshot list --format "ID,Name,Regions,Tags" --no-header \
-  | grep fini-debian12-hardened-latest
+  | grep fini-debian13-hardened-latest
 
 # create a droplet from a snapshot (use the ID from the command above)
 doctl compute droplet create <name> \
@@ -70,28 +73,73 @@ doctl compute droplet create <name> \
 
 The `--image` flag accepts snapshot IDs as well as public image slugs. For
 production deployments, pin to a specific timestamped name (e.g.,
-`v4.2-2026-06-23-1242`) rather than floating to whatever currently carries
-`fini-debian12-hardened-latest` — the latest tag is a human-discovery aid,
+`v4.7-2026-12-28-0930`) rather than floating to whatever currently carries
+`fini-debian13-hardened-latest` — the latest tag is a human-discovery aid,
 not a deployment pin. To enumerate every hardened snapshot regardless of
-recency, grep for `cis-level1|fini-debian12` instead (see
+recency or Debian version, grep for `cis-level1|fini-debian` instead (see
 `just packer-check`).
+
+## Post-quantum SSH
+
+The image installs OpenSSH from `trixie-backports`, pinned to the `openssh-*`
+packages only (`/etc/apt/preferences.d/openssh-backports`), because two things
+we want need a newer sshd than the OpenSSH 10.0 in Debian 13:
+
+- **Post-quantum key exchange.** `03-ssh-hardening.sh` puts `mlkem768x25519-sha256`
+  first in `KexAlgorithms`, so a recording of today's traffic can't be
+  decrypted tomorrow with a quantum computer. OpenSSH 10 prefers that
+  algorithm already; naming it keeps a later change to the defaults from
+  quietly dropping it.
+- **ML-DSA login keys.** An `ssh-mldsa44-ed25519` key needs OpenSSH 10.6, which
+  exists only in backports. `99-sanity-check.sh` fails the build unless sshd
+  accepts that key type.
+
+Unattended upgrades keep the backported OpenSSH current:
+`10-unattended-upgrades.sh` allows the `Debian Backports` origin next to the
+security pocket. Backports is `NotAutomatic`, so no other package moves to
+backports on its own.
+
+Keys generated with OpenSSH 10.4 or 10.5 used an experimental ML-DSA format
+(`ssh-mldsa44-ed25519@openssh.com`) that 10.6 no longer accepts. Regenerate
+them with 10.6 or newer and re-register the new public key before moving a
+droplet to an ML-DSA key.
+
+## Trusted admin IPs
+
+The hardened image makes it easy to lock yourself out. A single refused
+`ssh root@...` attempt logs several failures in fail2ban's `sshd` jail
+(#220 tracks why), and the resulting ban arrives as `Connection refused`, as
+if sshd had died, because the ban action rejects traffic. `08-fail2ban.sh`
+writes the addresses in the Packer variable `trusted_admin_ips` into
+`ignoreip`, so fail2ban never bans them.
+
+- `just packer-build` reads the list from the 1Password item
+  `trusted-admin-ips-fini` (vault `Private`, field `credential`) as a
+  comma-separated list. This repository is public, so the addresses are never
+  committed. A missing or empty value fails the build rather than shipping an
+  image without them.
+- A build with an empty list writes no `ignoreip` line, and fail2ban
+  behaves as it did before #213.
+- The addresses are baked into the snapshot, so a changed address needs a
+  rebuilt image. Setting them per droplet with cloud-init is the alternative,
+  at the cost of replacing the droplet whenever `user_data` changes.
 
 ## CIS Level 1 Hardening
 
 | Script | CIS Section | Description |
 | ------ | ----------- | ----------- |
 | `01-users.sh` | 5.4, 5.5 | Create `deploy` user with `NOPASSWD: ALL` sudo, SSH key-only access |
-| `02-packages.sh` | 2.2, 2.3 | Remove unnecessary packages/services, install hardening tools |
-| `03-ssh-hardening.sh` | 5.2 | SSH key-only auth, ciphers/MACs/KEX, timeouts |
+| `02-packages.sh` | 2.2, 2.3 | Remove unnecessary packages/services, install hardening tools, upgrade OpenSSH from trixie-backports |
+| `03-ssh-hardening.sh` | 5.2 | SSH with key-only logins, strong ciphers/MACs/KEX, and the post-quantum exchange first |
 | `04-sysctl.sh` | 3.1, 1.1 | Kernel params, disable unused filesystems |
 | `05-file-permissions.sh` | 1.1, 1.7, 4.1 | File perms, `/tmp` mount options, login banners |
 | `06-pam.sh` | 5.3, 5.4 | Password quality, lockout, expiration, PAM config |
 | `07-auditd.sh` | 4.1 | Audit logging rules and configuration (immutable — rule changes require reboot) |
-| `08-fail2ban.sh` | 4.2 | Intrusion detection with SSH jail |
+| `08-fail2ban.sh` | 4.2 | Intrusion detection with SSH jail and trusted-IP ignore list |
 | `09-ufw.sh` | 3.6 | UFW default deny with SSH allow |
-| `10-unattended-upgrades.sh` | 2.1 | Automatic security patches |
+| `10-unattended-upgrades.sh` | 2.1 | Automatic security patches, plus the backports origin for the pinned OpenSSH |
 | `11-lockdown.sh` | 5.2.4 | Disable root SSH login (last step) |
-| `99-sanity-check.sh` | - | Verify `sshd` is functional |
+| `99-sanity-check.sh` | - | Verify the hardened image is functional: sshd, post-quantum SSH, fail2ban, `/tmp`, and the automatic-update origins |
 
 ## Limitations
 
@@ -109,6 +157,18 @@ recency, grep for `cis-level1|fini-debian12` instead (see
   audit rules requires editing `/etc/audit/rules.d/audit.rules` and rebooting
   the instance — there is no live-reload path. Build-time rule changes are the
   intended workflow.
+
+- **Debian 13 has no login accounting files.** The release replaced `last`,
+  `lastb` and `lastlog`, and nothing creates `/var/log/wtmp`, `/var/log/btmp`,
+  `/var/log/lastlog` or `/var/run/utmp` on login any more. Audit watches on
+  those paths could never fire, so `07-auditd.sh` no longer loads them and only
+  watches the `pam_faillock` directory. Beyond journald, the image keeps no
+  record of who logged in when. Restoring login accounting is tracked in #219.
+
+- **OpenSSH comes from trixie-backports.** The pin prefers backports for the
+  `openssh-*` packages only (see "Post-quantum SSH"). If the backport were to
+  disappear, apt would fall back to the release version, which cannot log in
+  with ML-DSA keys.
 
 - **No build timeout.** `packer-build` passes `-on-error=abort` so a failed
   provisioner exits cleanly, but a hung script (e.g. a network partition
@@ -130,6 +190,7 @@ recency, grep for `cis-level1|fini-debian12` instead (see
 ## Prerequisites
 
 - 1Password CLI authenticated (`op signin`)
+- 1Password item `trusted-admin-ips-fini` (vault `Private`) holding the trusted admin IPs
 - `deploy-fini` SSH key registered in DigitalOcean (`l3_permissions/deploy-ssh-key`)
 - `packer` CLI installed
 
@@ -137,6 +198,7 @@ recency, grep for `cis-level1|fini-debian12` instead (see
 
 - `DIGITALOCEAN_TOKEN` — sourced via `bin/do-token.sh` from 1Password (`op://Private/digocean-fini2/credential`)
 - Deploy public key — read at build time from `op://Private/deploy-ssh-key-fini/credential`
+- Trusted admin IPs — read at build time from `op://Private/trusted-admin-ips-fini/credential`
 
 <!-- BEGIN_PACKER_DOCS -->
 
@@ -145,13 +207,14 @@ Packer Inspect: HCL2 mode
 
 > input-variables:
 
-var.base_image: "debian-12-x64"
+var.base_image: "debian-13-x64"
 var.deploy_public_key: "<unknown>"
 var.digitalocean_token: "<unknown>"
 var.region: "nyc3"
 var.size: "s-1vcpu-1gb"
 var.snapshot_name: "<unknown>"
 var.ssh_keypair_name: "deploy-fini"
+var.trusted_admin_ips: ""
 
 > local-variables:
 

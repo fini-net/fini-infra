@@ -27,6 +27,105 @@ grep -qi '^permitrootlogin no' <<< "$SSHD_EFFECTIVE" || {
     exit 1
 }
 
+# Post-quantum SSH (fini-infra #214). The effective key exchange has to
+# start with a post-quantum algorithm (our own KexAlgorithms pin used to
+# drop the one OpenSSH prefers), and sshd has to accept ML-DSA login keys,
+# which needs the OpenSSH from backports installed in 02-packages.sh.
+grep -qi '^kexalgorithms mlkem768x25519-sha256,' <<< "$SSHD_EFFECTIVE" || {
+    echo "ERROR: effective KexAlgorithms does not start with mlkem768x25519-sha256" >&2
+    exit 1
+}
+PUBKEY_ALGOS=$(grep -i '^pubkeyacceptedalgorithms ' <<< "$SSHD_EFFECTIVE" | cut -d' ' -f2-)
+# Exact element match in the comma-separated list.
+[[ ",${PUBKEY_ALGOS}," == *",ssh-mldsa44-ed25519,"* ]] || {
+    echo "ERROR: effective PubkeyAcceptedAlgorithms does not accept ssh-mldsa44-ed25519" >&2
+    exit 1
+}
+
+# fail2ban (fini-infra #213): every trusted admin IP must be in the sshd
+# jail's ignore list. 08-fail2ban.sh already ran the configuration test.
+# The list is sensitive, so the failure message reports no addresses.
+if [[ -n "${TRUSTED_ADMIN_IPS:-}" ]]; then
+    read -ra trusted_ips <<< "${TRUSTED_ADMIN_IPS//,/ }"
+    # fail2ban-client prints a list such as [‘127.0.0.1/8’, ‘::1’], and the
+    # quoting varies by version. Turn every character that cannot be part of
+    # an address into a comma, then match each IP as a whole element (never
+    # as a substring of a longer address). The pattern must live in a
+    # variable: written inline, bash ends the pattern at the slash.
+    non_address_chars='[^0-9a-fA-F.:/]'
+    # The server was restarted moments ago (08-fail2ban.sh); give it a
+    # moment to answer before asking.
+    for _ in 1 2 3 4 5 6 7 8 9 10; do
+        fail2ban-client ping &>/dev/null && break
+        sleep 1
+    done
+    effective_ignoreip=$(fail2ban-client get sshd ignoreip)
+    effective_ignoreip=",${effective_ignoreip//$non_address_chars/,},"
+    for ip in "${trusted_ips[@]}"; do
+        [[ "$effective_ignoreip" == *",${ip},"* ]] || {
+            echo "ERROR: a trusted admin IP is missing from the sshd jail's ignoreip list" >&2
+            exit 1
+        }
+    done
+fi
+
+# CIS 1.1.2 - /tmp must be noexec. 05-file-permissions.sh adds the option
+# to the tmp.mount drop-in; it takes effect when the unit next mounts
+# /tmp (the first boot of a droplet built from the snapshot). A running
+# mount unit reports the live mount's options, not the unit's, so until
+# then the best available proof is that systemd attached the drop-in.
+tmp_mount_options=$(findmnt -n -o OPTIONS /tmp 2>/dev/null || true)
+if [[ "$tmp_mount_options" != *noexec* ]] \
+    && ! grep -q '/tmp\.mount\.d/hardening\.conf' <<< "$(systemctl show -P DropInPaths tmp.mount)"; then
+    echo "ERROR: /tmp is not noexec and the tmp.mount drop-in that would mount it that way is missing" >&2
+    exit 1
+fi
+
+# Automatic security updates (CIS 2.1) have to match real archives. The
+# origin patterns written by 10-unattended-upgrades.sh are matched on
+# origin, label and codename, which apt takes straight from each archive's
+# Release file. Assert that the security and backports Release files apt
+# downloaded carry exactly those values. A pattern that matches nothing
+# fails silently: nothing would ever be upgraded.
+CODENAME=$(sed -n 's/^VERSION_CODENAME=//p' /etc/os-release | tr -d '"')
+origins_found=""
+for release_file in /var/lib/apt/lists/*_dists_*_InRelease /var/lib/apt/lists/*_dists_*_Release; do
+    [[ -f "$release_file" ]] || continue
+    origins_found+="origin=$(sed -n 's/^Origin: *//p' "$release_file" | head -n 1)"
+    origins_found+=",label=$(sed -n 's/^Label: *//p' "$release_file" | head -n 1)"
+    origins_found+=",codename=$(sed -n 's/^Codename: *//p' "$release_file" | head -n 1)"$'\n'
+done
+echo "Configured apt archives:" >&2
+printf '%s' "$origins_found" >&2
+for required in \
+    "origin=Debian,label=Debian-Security,codename=${CODENAME}-security" \
+    "origin=Debian Backports,label=Debian Backports,codename=${CODENAME}-backports"; do
+    grep -qxF -- "$required" <<< "$origins_found" || {
+        echo "ERROR: no configured apt archive matches ${required}, which unattended-upgrades needs" >&2
+        exit 1
+    }
+done
+
+# Keep the dry run's view of the allowed origins in the build log.
+UA_DEBUG=$(unattended-upgrade --dry-run --debug 2>&1) || {
+    echo "ERROR: unattended-upgrade --dry-run failed:" >&2
+    printf '%s\n' "$UA_DEBUG" >&2
+    exit 1
+}
+# The archive check above proves the Release files carry the right values;
+# this proves unattended-upgrades loaded the matching patterns.
+ALLOWED_ORIGINS=$(grep -E 'Allowed origins are' <<< "$UA_DEBUG") || {
+    echo "ERROR: unattended-upgrade --dry-run did not report its allowed origins" >&2
+    exit 1
+}
+for expected in "origin=Debian,codename=${CODENAME}-security,label=Debian-Security" \
+    "origin=Debian Backports,codename=${CODENAME}-backports,label=Debian Backports"; do
+    grep -qF -- "$expected" <<< "$ALLOWED_ORIGINS" || {
+        echo "ERROR: unattended-upgrades did not load the origin ${expected}" >&2
+        exit 1
+    }
+done
+
 # Verify core services are enabled to start on next boot
 systemctl is-enabled sshd
 systemctl is-enabled auditd

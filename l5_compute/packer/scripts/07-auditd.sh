@@ -11,7 +11,7 @@ export DEBIAN_FRONTEND=noninteractive
 systemctl enable --now auditd
 
 # CIS 4.1.3 - Ensure auditing for processes that start prior to auditd is enabled
-# (GRUB_CMDLINE_LINUX — Debian 12 uses systemd so we configure the kernel param)
+# (GRUB_CMDLINE_LINUX — Debian uses systemd, so the kernel parameter goes through GRUB)
 if [[ -f /etc/default/grub ]]; then
     # Anchor to the GRUB_CMDLINE_LINUX line — a bare 'audit=1' match elsewhere
     # (e.g. comments) would falsely skip the injection.
@@ -57,16 +57,19 @@ chmod 640 /var/log/sudo.log
 # CIS 4.1.x - Audit rules for key system events
 cat > /etc/audit/rules.d/audit.rules <<'EOF'
 # CIS 4.1.7 - Ensure login events are collected
-# Debian 12 uses pam_faillock (replaces pam_tally2 from Debian 11+);
-# /var/log/tallylog and /var/log/faillog no longer exist. Watch the
-# pam_faillock runtime directory to capture authentication failures.
+# pam_faillock (the replacement for pam_tally2) records authentication
+# failures under /var/run/faillock. The directory only appears with the
+# first failed login, so this watch starts on a path that does not
+# exist yet and fires from then on.
 -w /var/run/faillock -p wa -k logins
--w /var/log/lastlog -p wa -k logins
 
 # CIS 4.1.8 - Ensure session initiation events are collected
--w /var/run/utmp -p wa -k session
--w /var/log/wtmp -p wa -k logins
--w /var/log/btmp -p wa -k logins
+# Not applicable on Debian 13: the release dropped lastlog, wtmp, btmp
+# and utmp, and nothing creates them on login (wtmpdb and lastlog2 are
+# the replacements but are not part of this image). Watches on those
+# paths could never fire, so none are loaded. Restoring login
+# accounting is tracked in fini-infra #219; a watch on its data store
+# belongs here if that happens.
 
 # CIS 4.1.9 - Ensure discretionary access control modification events are collected
 -a always,exit -F arch=b64 -S chmod,chown,fchmod,fchown,lchown -F auid>=1000 -F auid!=-1 -k perm_mod
