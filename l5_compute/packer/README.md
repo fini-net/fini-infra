@@ -104,14 +104,43 @@ Keys generated with OpenSSH 10.4 or 10.5 used an experimental ML-DSA format
 them with 10.6 or newer and re-register the new public key before moving a
 droplet to an ML-DSA key.
 
+## fail2ban
+
+`08-fail2ban.sh` gives fail2ban one jail, `sshd`, with the thresholds of the
+`[DEFAULT]` section of `jail.local`: five failures within ten minutes ban
+the source IP for fifteen minutes (#220). The jail used to stop at three,
+which was harsh on a key-only image, where a mistyped `ssh root@...`
+typically costs a single failure.
+
+Whether a refused login counts depends on the lines sshd writes and on the
+stock `sshd` filter, which the jail uses in its default mode:
+
+- Not counted: the `Connection closed by authenticating user ... [preauth]`
+  line that ends a failed login, and `Failed publickey` for a user who
+  exists.
+- Counted: `ROOT LOGIN REFUSED`, once for each `ssh root@...` that signs
+  with a key already in root's `authorized_keys`; `maximum authentication
+  attempts exceeded`, once for a connection that uses up `MaxAuthTries`;
+  `Failed publickey-hostbound-v00@openssh.com for ...`, which newer OpenSSH
+  clients write in place of the exempt `Failed publickey` line, once a
+  connection has two failures; and `Invalid user`, once for a connection
+  that names a user who doesn't exist.
+
+Those rules belong to the stock filter and to sshd at the time of writing,
+Debian 13's fail2ban 1.1.0 and OpenSSH 10.6, and an update to either can
+change them. To see which lines in the journal count on a droplet now, run
+`sudo fail2ban-regex systemd-journal /etc/fail2ban/filter.d/sshd.conf --print-all-matched`.
+
+A banned address sees `Connection refused`, as if sshd had died, because the
+ban action is `ufw` and it rejects traffic. `sudo fail2ban-client status sshd`
+lists the banned addresses, and `sudo fail2ban-client set sshd unbanip <ip>`
+lifts a ban.
+
 ## Trusted admin IPs
 
-The hardened image makes it easy to lock yourself out. A single refused
-`ssh root@...` attempt logs several failures in fail2ban's `sshd` jail
-(#220 tracks why), and the resulting ban arrives as `Connection refused`, as
-if sshd had died, because the ban action rejects traffic. `08-fail2ban.sh`
+The hardened image makes it easy to lock yourself out, so `08-fail2ban.sh`
 writes the addresses in the Packer variable `trusted_admin_ips` into
-`ignoreip`, so fail2ban never bans them.
+`ignoreip`, so fail2ban never counts a failure from them.
 
 - `just packer-build` reads the list from the 1Password item
   `trusted-admin-ips-fini` (vault `Private`, field `credential`) as a
