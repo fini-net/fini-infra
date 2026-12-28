@@ -57,14 +57,20 @@ EOF
 if [[ -n "$IGNOREIP" ]]; then
     printf 'ignoreip = %s\n' "$IGNOREIP" >> "$JAIL_LOCAL"
 fi
+# The sshd jail takes its thresholds from [DEFAULT]: five failures within
+# ten minutes ban the source IP for fifteen minutes (fini-infra #220). It
+# used to allow three, which was harsh on a key-only image. For a user who
+# exists, the stock filter counts a refused root login that signed with a
+# key in root's authorized_keys, and a connection that ran out of auth
+# tries, so a few typos inside one window took the whole source IP
+# offline, and the ufw reject made that look like sshd was down. A lower
+# limit buys little here, since a key cannot be guessed like a password.
 cat >> "$JAIL_LOCAL" <<'EOF'
 
 [sshd]
 enabled = true
 port = ssh
 filter = sshd
-maxretry = 3
-bantime = 900
 EOF
 
 chmod 644 "$JAIL_LOCAL"

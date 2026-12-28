@@ -45,20 +45,20 @@ PUBKEY_ALGOS=$(grep -i '^pubkeyacceptedalgorithms ' <<< "$SSHD_EFFECTIVE" | cut 
 # fail2ban (fini-infra #213): every trusted admin IP must be in the sshd
 # jail's ignore list. 08-fail2ban.sh already ran the configuration test.
 # The list is sensitive, so the failure message reports no addresses.
+# The server was restarted moments ago (08-fail2ban.sh); give it a moment
+# to answer before asking, for this check and the two after it.
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+    fail2ban-client ping &>/dev/null && break
+    sleep 1
+done
 if [[ -n "${TRUSTED_ADMIN_IPS:-}" ]]; then
     read -ra trusted_ips <<< "${TRUSTED_ADMIN_IPS//,/ }"
-    # fail2ban-client prints a list such as [‘127.0.0.1/8’, ‘::1’], and the
-    # quoting varies by version. Turn every character that cannot be part of
+    # fail2ban-client prints a heading and one address per line, for
+    # example `|- 127.0.0.1/8`. Turn every character that cannot be part of
     # an address into a comma, then match each IP as a whole element (never
     # as a substring of a longer address). The pattern must live in a
     # variable: written inline, bash ends the pattern at the slash.
     non_address_chars='[^0-9a-fA-F.:/]'
-    # The server was restarted moments ago (08-fail2ban.sh); give it a
-    # moment to answer before asking.
-    for _ in 1 2 3 4 5 6 7 8 9 10; do
-        fail2ban-client ping &>/dev/null && break
-        sleep 1
-    done
     effective_ignoreip=$(fail2ban-client get sshd ignoreip)
     effective_ignoreip=",${effective_ignoreip//$non_address_chars/,},"
     for ip in "${trusted_ips[@]}"; do
@@ -68,6 +68,24 @@ if [[ -n "${TRUSTED_ADMIN_IPS:-}" ]]; then
         }
     done
 fi
+
+# fail2ban (fini-infra #220): the sshd jail has to see what sshd writes,
+# and ban after the number of failures the image intends. OpenSSH 9.8+
+# logs each connection from a process named sshd-session, and a filter
+# whose journal match names only sshd reports no error and never bans
+# anything. Debian patches its fail2ban package for this; the check proves
+# the patch is still in effect. The jail takes maxretry from [DEFAULT] in
+# jail.local, so a value other than 5 means it was given one of its own.
+effective_journalmatch=$(fail2ban-client get sshd journalmatch)
+[[ "$effective_journalmatch" == *"_COMM=sshd-session"* ]] || {
+    echo "ERROR: the sshd jail's journal match does not include sshd-session, so fail2ban would never see an SSH failure" >&2
+    exit 1
+}
+effective_maxretry=$(fail2ban-client get sshd maxretry)
+[[ "$effective_maxretry" == 5 ]] || {
+    echo "ERROR: the sshd jail's maxretry is ${effective_maxretry}, expected 5" >&2
+    exit 1
+}
 
 # CIS 1.1.2 - /tmp must be noexec. 05-file-permissions.sh adds the option
 # to the tmp.mount drop-in; it takes effect when the unit next mounts
