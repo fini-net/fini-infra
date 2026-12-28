@@ -65,6 +65,8 @@ fi
 # tries, so a few typos inside one window took the whole source IP
 # offline, and the ufw reject made that look like sshd was down. A lower
 # limit buys little here, since a key cannot be guessed like a password.
+# 99-sanity-check.sh fails the build unless the jail reports this maxretry,
+# and the README states it too, so change all three together.
 cat >> "$JAIL_LOCAL" <<'EOF'
 
 [sshd]

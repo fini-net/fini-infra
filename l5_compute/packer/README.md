@@ -126,6 +126,11 @@ stock `sshd` filter, which the jail uses in its default mode:
   connection has two failures; and `Invalid user`, once for a connection
   that names a user who doesn't exist.
 
+Those rules belong to the stock filter and to sshd at the time of writing,
+Debian 13's fail2ban 1.1.0 and OpenSSH 10.6, and an update to either can
+change them. To see which lines in the journal count on a droplet now, run
+`sudo fail2ban-regex systemd-journal /etc/fail2ban/filter.d/sshd.conf --print-all-matched`.
+
 A banned address sees `Connection refused`, as if sshd had died, because the
 ban action is `ufw` and it rejects traffic. `sudo fail2ban-client status sshd`
 lists the banned addresses, and `sudo fail2ban-client set sshd unbanip <ip>`

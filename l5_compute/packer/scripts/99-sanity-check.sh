@@ -46,11 +46,21 @@ PUBKEY_ALGOS=$(grep -i '^pubkeyacceptedalgorithms ' <<< "$SSHD_EFFECTIVE" | cut 
 # jail's ignore list. 08-fail2ban.sh already ran the configuration test.
 # The list is sensitive, so the failure message reports no addresses.
 # The server was restarted moments ago (08-fail2ban.sh); give it a moment
-# to answer before asking, for this check and the two after it.
+# to answer before asking, for this check and the two after it. A server
+# that never answers is reported here, rather than as a bare failure of
+# the next command.
+fail2ban_answered=false
 for _ in 1 2 3 4 5 6 7 8 9 10; do
-    fail2ban-client ping &>/dev/null && break
+    if fail2ban-client ping &>/dev/null; then
+        fail2ban_answered=true
+        break
+    fi
     sleep 1
 done
+[[ "$fail2ban_answered" == true ]] || {
+    echo "ERROR: fail2ban did not answer within 10 seconds of the restart in 08-fail2ban.sh" >&2
+    exit 1
+}
 if [[ -n "${TRUSTED_ADMIN_IPS:-}" ]]; then
     read -ra trusted_ips <<< "${TRUSTED_ADMIN_IPS//,/ }"
     # fail2ban-client prints a heading and one address per line, for
@@ -74,8 +84,10 @@ fi
 # logs each connection from a process named sshd-session, and a filter
 # whose journal match names only sshd reports no error and never bans
 # anything. Debian patches its fail2ban package for this; the check proves
-# the patch is still in effect. The jail takes maxretry from [DEFAULT] in
-# jail.local, so a value other than 5 means it was given one of its own.
+# the patch is still in effect. The jail has no maxretry of its own: it
+# takes the value that 08-fail2ban.sh writes in [DEFAULT], currently 5.
+# That script, this check and the README each state the number, so change
+# all three together.
 effective_journalmatch=$(fail2ban-client get sshd journalmatch)
 [[ "$effective_journalmatch" == *"_COMM=sshd-session"* ]] || {
     echo "ERROR: the sshd jail's journal match does not include sshd-session, so fail2ban would never see an SSH failure" >&2
