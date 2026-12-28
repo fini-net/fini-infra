@@ -42,5 +42,5 @@ output "image" {
 
 output "ssh_command" {
   description = "Command to log in to the dev droplet"
-  value       = "ssh -o IdentitiesOnly=yes -i ~/.ssh/${var.ssh_key_name}.pem deploy@${digitalocean_droplet.dev04.ipv4_address}"
+  value       = "ssh -o IdentitiesOnly=yes -i ${var.ssh_private_key_file} deploy@${digitalocean_droplet.dev04.ipv4_address}"
 }

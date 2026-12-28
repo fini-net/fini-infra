@@ -35,6 +35,13 @@ LogLevel INFO
 # and wins via sshd's first-match semantics.
 PermitRootLogin prohibit-password
 PermitEmptyPasswords no
+# Login keys come from two files (fini-infra #225). cloud-init keeps a list of
+# key types it accepts in ssh_authorized_keys and drops any other entry without
+# an error or a warning; ssh-mldsa44-ed25519 is not on it. A droplet's user data
+# writes its keys to the second file with write_files instead, which takes any
+# content. %u is the user name, so the file sits in the user's own .ssh
+# directory; 01-users.sh creates that directory for deploy.
+AuthorizedKeysFile .ssh/authorized_keys .ssh/authorized_keys.d/%u
 PermitUserEnvironment no
 IgnoreRhosts yes
 HostbasedAuthentication no

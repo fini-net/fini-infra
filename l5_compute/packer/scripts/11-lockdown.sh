@@ -3,8 +3,10 @@ set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
 
 # CIS 5.2.4 - Disable root SSH login
-# THIS MUST BE THE LAST PROVISIONER before the sanity check.
-# After this, Packer cannot SSH as root — the build will end.
+# No script after this one may restart or reload sshd. The next start of sshd
+# enforces this file, and from then on no one can log in as root. Packer's
+# later provisioners (12-cloud-init-clean.sh, 99-sanity-check.sh) still connect
+# as root, because the running sshd keeps the configuration it started with.
 
 SSHD_CONFIG_DIR="/etc/ssh/sshd_config.d"
 

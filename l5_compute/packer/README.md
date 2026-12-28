@@ -104,6 +104,38 @@ Keys generated with OpenSSH 10.4 or 10.5 used an experimental ML-DSA format
 them with 10.6 or newer and re-register the new public key before moving a
 droplet to an ML-DSA key.
 
+## Login keys
+
+sshd reads each user's login keys from two files:
+
+- `.ssh/authorized_keys` holds the keys baked into the image. For `deploy`
+  that is the public key in the Packer variable `deploy_public_key`.
+- `.ssh/authorized_keys.d/<user>` holds the keys a droplet brings itself: its
+  user data writes them there with cloud-init's `write_files`.
+
+The second file exists because cloud-init keeps a list of key types it accepts
+in `ssh_authorized_keys` and drops any other entry without an error or a
+warning. `ssh-mldsa44-ed25519` is not on the list in cloud-init 25.1, the
+version in Debian 13, nor on cloud-init's development branch, so user data
+that hands sshd a post-quantum key that way leaves the key out and reports
+success ([upstream report](https://github.com/canonical/cloud-init/issues/7303)).
+`write_files` writes whatever content it is given.
+
+```yaml
+#cloud-config
+write_files:
+  - path: /home/deploy/.ssh/authorized_keys.d/deploy
+    owner: deploy:deploy
+    permissions: "0600"
+    content: |
+      ssh-mldsa44-ed25519 AAAA... you@example.net
+```
+
+`01-users.sh` creates `/home/deploy/.ssh/authorized_keys.d` owned by `deploy`
+with mode `700`. sshd refuses keys stored in a file or directory that other
+users can write to, so the entry names the owner and the mode as above.
+`99-sanity-check.sh` fails the build unless sshd lists both files.
+
 ## fail2ban
 
 `08-fail2ban.sh` gives fail2ban one jail, `sshd`, with the thresholds of the
@@ -111,6 +143,15 @@ droplet to an ML-DSA key.
 the source IP for fifteen minutes (#220). The jail used to stop at three,
 which was harsh on a key-only image, where a mistyped `ssh root@...`
 typically costs a single failure.
+
+The jail reads the journal with the match Debian sets for it in
+`/etc/fail2ban/jail.d/defaults-debian.conf`: entries from the `ssh.service` unit or the
+`sshd` process. OpenSSH 9.8 and later have a separate `sshd-session` process handle each
+connection and write its lines. Those processes log under `ssh.service`, so the jail sees
+them, although the match does not name them. The `sshd` filter's own match does name
+`sshd-session`, but a setting on the jail overrides the filter's. `99-sanity-check.sh` fails
+the build unless the jail's match selects the journal entry of an SSH login made during the
+build.
 
 Whether a refused login counts depends on the lines sshd writes and on the
 stock `sshd` filter, which the jail uses in its default mode:
@@ -153,13 +194,35 @@ writes the addresses in the Packer variable `trusted_admin_ips` into
   rebuilt image. Setting them per droplet with cloud-init is the alternative,
   at the cost of replacing the droplet whenever `user_data` changes.
 
+## A clean first boot
+
+The build droplet boots once before Packer runs the scripts, and the snapshot
+used to keep the evidence: a `cloud-init.log` that starts with the build
+droplet's first boot, the build instance's files under `/var/lib/cloud`, and
+the build droplet's machine ID on every droplet made from the image.
+
+`12-cloud-init-clean.sh` removes them after the hardening scripts and before
+the sanity check:
+
+- `cloud-init clean` empties `/var/lib/cloud`. `--logs` also deletes the
+  cloud-init logs, so a droplet's log starts with its own first boot; in
+  cloud-init 25.1 the logs stay without that flag. `--seed` also removes the
+  empty seed directory cloud-init creates on a first boot.
+- `--machine-id` writes `uninitialized` to `/etc/machine-id`, the placeholder
+  cloud images ship. systemd generates a new machine ID during the next boot,
+  so each droplet has its own.
+
+A droplet's first boot then runs like the base image's: cloud-init finds a new
+instance, regenerates the host keys and runs the droplet's user data.
+`99-sanity-check.sh` fails the build unless the image holds this state.
+
 ## CIS Level 1 Hardening
 
 | Script | CIS Section | Description |
 | ------ | ----------- | ----------- |
-| `01-users.sh` | 5.4, 5.5 | Create `deploy` user with `NOPASSWD: ALL` sudo, SSH key-only access |
+| `01-users.sh` | 5.4, 5.5 | Create `deploy` user with `NOPASSWD: ALL` sudo, SSH key-only access, and the directory for the keys a droplet's user data writes |
 | `02-packages.sh` | 2.2, 2.3 | Remove unnecessary packages/services, install hardening tools, upgrade OpenSSH from trixie-backports |
-| `03-ssh-hardening.sh` | 5.2 | SSH with key-only logins, strong ciphers/MACs/KEX, and the post-quantum exchange first |
+| `03-ssh-hardening.sh` | 5.2 | SSH with key-only logins, strong ciphers/MACs/KEX, the post-quantum exchange first, and a second login-key file for each user |
 | `04-sysctl.sh` | 3.1, 3.2, 1.1 | Kernel params, including strict reverse-path filtering on every interface; disable unused filesystems |
 | `05-file-permissions.sh` | 1.1, 1.7, 4.1 | File perms, `/tmp` mount options, login banners |
 | `06-pam.sh` | 5.3, 5.4 | Password quality, lockout, expiration, PAM config |
@@ -167,8 +230,9 @@ writes the addresses in the Packer variable `trusted_admin_ips` into
 | `08-fail2ban.sh` | 4.2 | Intrusion detection with SSH jail and trusted-IP ignore list |
 | `09-ufw.sh` | 3.6 | UFW default deny with SSH allow |
 | `10-unattended-upgrades.sh` | 2.1 | Automatic security patches, plus the backports origin for the pinned OpenSSH |
-| `11-lockdown.sh` | 5.2.4 | Disable root SSH login (last step) |
-| `99-sanity-check.sh` | - | Verify the hardened image is functional: sshd, post-quantum SSH, fail2ban, `/tmp`, and the automatic-update origins |
+| `11-lockdown.sh` | 5.2.4 | Disable root SSH login; no script after it may restart sshd |
+| `12-cloud-init-clean.sh` | - | Remove the build droplet's cloud-init state, logs and machine ID from the snapshot |
+| `99-sanity-check.sh` | - | Verify the hardened image is functional: sshd, post-quantum SSH, the second login-key file, fail2ban, `/tmp`, the automatic-update origins, and the clean first-boot state |
 
 ## Limitations
 
@@ -234,7 +298,6 @@ writes the addresses in the Packer variable `trusted_admin_ips` into
 - `DIGITALOCEAN_TOKEN` — sourced via `bin/do-token.sh` from 1Password (`op://Private/digocean-fini2/credential`)
 - Deploy public key — read at build time from `op://Private/deploy-ssh-key-fini/credential`
 - Trusted admin IPs — read at build time from `op://Private/trusted-admin-ips-fini/credential`
-
 <!-- BEGIN_PACKER_DOCS -->
 
 ```console
@@ -264,6 +327,7 @@ var.trusted_admin_ips: ""
 
     provisioners:
 
+      shell
       shell
       shell
       shell

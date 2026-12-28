@@ -42,6 +42,23 @@ PUBKEY_ALGOS=$(grep -i '^pubkeyacceptedalgorithms ' <<< "$SSHD_EFFECTIVE" | cut 
     exit 1
 }
 
+# Login keys from user data (fini-infra #225). sshd has to read the second
+# file, which a droplet's user data writes with cloud-init's write_files:
+# ssh_authorized_keys drops key types cloud-init does not know, ML-DSA among
+# them. sshd refuses a key in a directory other users can write to, so the
+# directory 01-users.sh makes for deploy has to be deploy's own and closed.
+AUTH_KEYS_FILES=$(grep -i '^authorizedkeysfile ' <<< "$SSHD_EFFECTIVE" | cut -d' ' -f2-)
+[[ "$AUTH_KEYS_FILES" == ".ssh/authorized_keys .ssh/authorized_keys.d/%u" ]] || {
+    echo "ERROR: effective AuthorizedKeysFile is '${AUTH_KEYS_FILES}', expected the image's keys and .ssh/authorized_keys.d/%u" >&2
+    exit 1
+}
+DEPLOY_HOME=$(getent passwd deploy | cut -d: -f6)
+DEPLOY_KEYS_DIR="$DEPLOY_HOME/.ssh/authorized_keys.d"
+[[ "$(stat -c '%U:%G %a' "$DEPLOY_KEYS_DIR" 2>/dev/null)" == "deploy:deploy 700" ]] || {
+    echo "ERROR: $DEPLOY_KEYS_DIR is not owned by deploy with mode 700; sshd would not trust keys in it" >&2
+    exit 1
+}
+
 # fail2ban (fini-infra #213): every trusted admin IP must be in the sshd
 # jail's ignore list. 08-fail2ban.sh already ran the configuration test.
 # The list is sensitive, so the failure message reports no addresses.
@@ -79,20 +96,54 @@ if [[ -n "${TRUSTED_ADMIN_IPS:-}" ]]; then
     done
 fi
 
-# fail2ban (fini-infra #220): the sshd jail has to see what sshd writes,
-# and ban after the number of failures the image intends. OpenSSH 9.8+
-# logs each connection from a process named sshd-session, and a filter
-# whose journal match names only sshd reports no error and never bans
-# anything. Debian patches its fail2ban package for this; the check proves
-# the patch is still in effect. The jail has no maxretry of its own: it
-# takes the value that 08-fail2ban.sh writes in [DEFAULT], currently 5.
-# That script, this check and the README each state the number, so change
-# all three together.
-effective_journalmatch=$(fail2ban-client get sshd journalmatch)
-[[ "$effective_journalmatch" == *"_COMM=sshd-session"* ]] || {
-    echo "ERROR: the sshd jail's journal match does not include sshd-session, so fail2ban would never see an SSH failure" >&2
+# fail2ban (fini-infra #220): the sshd jail has to see the lines a refused
+# login produces. Since OpenSSH 9.8 a separate process handles each
+# connection and writes them, so the jail's journal match has to select
+# what that process writes. The match in effect is the one Debian sets for
+# the jail in /etc/fail2ban/jail.d/defaults-debian.conf: the ssh.service unit
+# or the sshd process. The sshd filter's own match, which also names
+# sshd-session, never reaches the jail, as a setting on the jail overrides
+# the filter's. Rather than trust either wording, this asks the journal
+# about a real entry: the login Packer just made for this script. Its boot
+# ID, PID and timestamp identify that entry alone, and the jail's match has
+# to select it. journalctl needs --merge because 12-cloud-init-clean.sh has
+# reset the machine ID, which leaves journalctl's default view of this
+# machine empty.
+LOGIN_ENTRY=$(journalctl --merge --grep='Accepted publickey for root' -n 1 --no-pager -q -o json 2>/dev/null) || LOGIN_ENTRY=""
+login_fingerprint=""
+if [[ -n "$LOGIN_ENTRY" ]]; then
+    login_fingerprint=$(python3 -c '
+import json, sys
+entry = json.loads(sys.stdin.readline())
+print("_BOOT_ID=%s _PID=%s _SOURCE_REALTIME_TIMESTAMP=%s" % (
+    entry["_BOOT_ID"], entry["_PID"], entry["_SOURCE_REALTIME_TIMESTAMP"]))
+' <<< "$LOGIN_ENTRY") || login_fingerprint=""
+fi
+[[ -n "$login_fingerprint" ]] || {
+    echo "ERROR: could not find the journal entry of the SSH login Packer just made" >&2
     exit 1
 }
+read -ra login_fields <<< "$login_fingerprint"
+JOURNAL_MATCH=$(fail2ban-client get sshd journalmatch | tail -n +2)
+login_selected=false
+while IFS= read -r match_group; do
+    read -ra match_terms <<< "$match_group"
+    # Conditions on different fields combine, as in the journal itself, so
+    # the entry's own fields narrow each group of the match to that entry.
+    if [[ ${#match_terms[@]} -gt 0 ]] \
+        && [[ -n "$(journalctl --merge "${match_terms[@]}" "${login_fields[@]}" -n 1 --no-pager -q -o cat 2>/dev/null)" ]]; then
+        login_selected=true
+        break
+    fi
+done <<< "${JOURNAL_MATCH// + /$'\n'}"
+[[ "$login_selected" == true ]] || {
+    echo "ERROR: the sshd jail's journal match (${JOURNAL_MATCH//[$'\n']/ + }) does not select the journal entry of an SSH login, so fail2ban would never see a refused login" >&2
+    exit 1
+}
+
+# The jail has no maxretry of its own: it takes the value that
+# 08-fail2ban.sh writes in [DEFAULT], currently 5. That script, this check
+# and the README each state the number, so change all three together.
 effective_maxretry=$(fail2ban-client get sshd maxretry)
 [[ "$effective_maxretry" == 5 ]] || {
     echo "ERROR: the sshd jail's maxretry is ${effective_maxretry}, expected 5" >&2
@@ -190,3 +241,30 @@ if id -nG deploy | tr ' ' '\n' | grep -qw sudo; then
     echo "ERROR: deploy user is in the sudo group (should only have /etc/sudoers.d/deploy)" >&2
     exit 1
 fi
+
+# The snapshot must not carry the build droplet's first boot (fini-infra
+# #226). 12-cloud-init-clean.sh leaves the state described here just before
+# this check runs. These assertions sit last so that anything in this script
+# which put the state back also fails the build.
+cloud_leftovers=""
+if [[ -d /var/lib/cloud ]]; then
+    # Every entry, not only the first: one error message should name them all.
+    cloud_leftovers=$(find /var/lib/cloud -mindepth 1 2>/dev/null)
+fi
+[[ -z "$cloud_leftovers" ]] || {
+    echo "ERROR: /var/lib/cloud is not empty: ${cloud_leftovers//$'\n'/ } are left from the build droplet" >&2
+    exit 1
+}
+for stale_log in /var/log/cloud-init.log /var/log/cloud-init-output.log; do
+    [[ ! -e "$stale_log" ]] || {
+        echo "ERROR: ${stale_log} is still in the image, so every droplet's log would start with the build droplet's first boot" >&2
+        exit 1
+    }
+done
+# systemd 237 and later replace "uninitialized" with a new machine ID on the
+# next boot. Any other value would ship the build droplet's ID to every
+# droplet made from the snapshot.
+[[ "$(</etc/machine-id)" == "uninitialized" ]] || {
+    echo "ERROR: /etc/machine-id is not 'uninitialized', so every droplet made from the snapshot would share the build droplet's machine ID" >&2
+    exit 1
+}
