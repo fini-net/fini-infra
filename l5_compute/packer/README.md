@@ -144,6 +144,15 @@ the source IP for fifteen minutes (#220). The jail used to stop at three,
 which was harsh on a key-only image, where a mistyped `ssh root@...`
 typically costs a single failure.
 
+The jail reads the journal with the match Debian sets for it in
+`/etc/fail2ban/jail.d/defaults-debian.conf`: entries from the `ssh.service` unit or the
+`sshd` process. OpenSSH 9.8 and later have a separate `sshd-session` process handle each
+connection and write its lines. Those processes log under `ssh.service`, so the jail sees
+them, although the match does not name them. The `sshd` filter's own match does name
+`sshd-session`, but a setting on the jail overrides the filter's. `99-sanity-check.sh` fails
+the build unless the jail's match selects the journal entry of an SSH login made during the
+build.
+
 Whether a refused login counts depends on the lines sshd writes and on the
 stock `sshd` filter, which the jail uses in its default mode:
 

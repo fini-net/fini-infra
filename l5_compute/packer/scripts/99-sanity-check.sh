@@ -96,20 +96,54 @@ if [[ -n "${TRUSTED_ADMIN_IPS:-}" ]]; then
     done
 fi
 
-# fail2ban (fini-infra #220): the sshd jail has to see what sshd writes,
-# and ban after the number of failures the image intends. OpenSSH 9.8+
-# logs each connection from a process named sshd-session, and a filter
-# whose journal match names only sshd reports no error and never bans
-# anything. Debian patches its fail2ban package for this; the check proves
-# the patch is still in effect. The jail has no maxretry of its own: it
-# takes the value that 08-fail2ban.sh writes in [DEFAULT], currently 5.
-# That script, this check and the README each state the number, so change
-# all three together.
-effective_journalmatch=$(fail2ban-client get sshd journalmatch)
-[[ "$effective_journalmatch" == *"_COMM=sshd-session"* ]] || {
-    echo "ERROR: the sshd jail's journal match does not include sshd-session, so fail2ban would never see an SSH failure" >&2
+# fail2ban (fini-infra #220): the sshd jail has to see the lines a refused
+# login produces. Since OpenSSH 9.8 a separate process handles each
+# connection and writes them, so the jail's journal match has to select
+# what that process writes. The match in effect is the one Debian sets for
+# the jail in /etc/fail2ban/jail.d/defaults-debian.conf: the ssh.service unit
+# or the sshd process. The sshd filter's own match, which also names
+# sshd-session, never reaches the jail, as a setting on the jail overrides
+# the filter's. Rather than trust either wording, this asks the journal
+# about a real entry: the login Packer just made for this script. Its boot
+# ID, PID and timestamp identify that entry alone, and the jail's match has
+# to select it. journalctl needs --merge because 12-cloud-init-clean.sh has
+# reset the machine ID, which leaves journalctl's default view of this
+# machine empty.
+LOGIN_ENTRY=$(journalctl --merge --grep='Accepted publickey for root' -n 1 --no-pager -q -o json 2>/dev/null) || LOGIN_ENTRY=""
+login_fingerprint=""
+if [[ -n "$LOGIN_ENTRY" ]]; then
+    login_fingerprint=$(python3 -c '
+import json, sys
+entry = json.loads(sys.stdin.readline())
+print("_BOOT_ID=%s _PID=%s _SOURCE_REALTIME_TIMESTAMP=%s" % (
+    entry["_BOOT_ID"], entry["_PID"], entry["_SOURCE_REALTIME_TIMESTAMP"]))
+' <<< "$LOGIN_ENTRY") || login_fingerprint=""
+fi
+[[ -n "$login_fingerprint" ]] || {
+    echo "ERROR: could not find the journal entry of the SSH login Packer just made" >&2
     exit 1
 }
+read -ra login_fields <<< "$login_fingerprint"
+JOURNAL_MATCH=$(fail2ban-client get sshd journalmatch | tail -n +2)
+login_selected=false
+while IFS= read -r match_group; do
+    read -ra match_terms <<< "$match_group"
+    # Conditions on different fields combine, as in the journal itself, so
+    # the entry's own fields narrow each group of the match to that entry.
+    if [[ ${#match_terms[@]} -gt 0 ]] \
+        && [[ -n "$(journalctl --merge "${match_terms[@]}" "${login_fields[@]}" -n 1 --no-pager -q -o cat 2>/dev/null)" ]]; then
+        login_selected=true
+        break
+    fi
+done <<< "${JOURNAL_MATCH// + /$'\n'}"
+[[ "$login_selected" == true ]] || {
+    echo "ERROR: the sshd jail's journal match (${JOURNAL_MATCH//[$'\n']/ + }) does not select the journal entry of an SSH login, so fail2ban would never see a refused login" >&2
+    exit 1
+}
+
+# The jail has no maxretry of its own: it takes the value that
+# 08-fail2ban.sh writes in [DEFAULT], currently 5. That script, this check
+# and the README each state the number, so change all three together.
 effective_maxretry=$(fail2ban-client get sshd maxretry)
 [[ "$effective_maxretry" == 5 ]] || {
     echo "ERROR: the sshd jail's maxretry is ${effective_maxretry}, expected 5" >&2
