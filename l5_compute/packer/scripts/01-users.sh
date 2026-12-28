@@ -24,6 +24,12 @@ DEPLOY_HOME=$(getent passwd "$DEPLOY_USER" | cut -d: -f6)
 mkdir -p "$DEPLOY_HOME/.ssh"
 chmod 700 "$DEPLOY_HOME/.ssh"
 
+# The second file sshd reads login keys from (03-ssh-hardening.sh). The keys
+# baked into authorized_keys stay there; a droplet's own keys go in this
+# directory, written by its user data (fini-infra #225).
+mkdir -p "$DEPLOY_HOME/.ssh/authorized_keys.d"
+chmod 700 "$DEPLOY_HOME/.ssh/authorized_keys.d"
+
 # Inject the deploy public key from Packer variable (required — without it the image is inaccessible)
 if [[ -z "${DEPLOY_PUBLIC_KEY:-}" ]]; then
     echo "ERROR: DEPLOY_PUBLIC_KEY is empty — deploy user will have no SSH access" >&2

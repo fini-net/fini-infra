@@ -42,6 +42,23 @@ PUBKEY_ALGOS=$(grep -i '^pubkeyacceptedalgorithms ' <<< "$SSHD_EFFECTIVE" | cut 
     exit 1
 }
 
+# Login keys from user data (fini-infra #225). sshd has to read the second
+# file, which a droplet's user data writes with cloud-init's write_files:
+# ssh_authorized_keys drops key types cloud-init does not know, ML-DSA among
+# them. sshd refuses a key in a directory other users can write to, so the
+# directory 01-users.sh makes for deploy has to be deploy's own and closed.
+AUTH_KEYS_FILES=$(grep -i '^authorizedkeysfile ' <<< "$SSHD_EFFECTIVE" | cut -d' ' -f2-)
+[[ "$AUTH_KEYS_FILES" == ".ssh/authorized_keys .ssh/authorized_keys.d/%u" ]] || {
+    echo "ERROR: effective AuthorizedKeysFile is '${AUTH_KEYS_FILES}', expected the image's keys and .ssh/authorized_keys.d/%u" >&2
+    exit 1
+}
+DEPLOY_HOME=$(getent passwd deploy | cut -d: -f6)
+DEPLOY_KEYS_DIR="$DEPLOY_HOME/.ssh/authorized_keys.d"
+[[ "$(stat -c '%U:%G %a' "$DEPLOY_KEYS_DIR" 2>/dev/null)" == "deploy:deploy 700" ]] || {
+    echo "ERROR: $DEPLOY_KEYS_DIR is not owned by deploy with mode 700; sshd would not trust keys in it" >&2
+    exit 1
+}
+
 # fail2ban (fini-infra #213): every trusted admin IP must be in the sshd
 # jail's ignore list. 08-fail2ban.sh already ran the configuration test.
 # The list is sensitive, so the failure message reports no addresses.
@@ -190,3 +207,37 @@ if id -nG deploy | tr ' ' '\n' | grep -qw sudo; then
     echo "ERROR: deploy user is in the sudo group (should only have /etc/sudoers.d/deploy)" >&2
     exit 1
 fi
+
+# The snapshot must not carry the build droplet's first boot (fini-infra
+# #226). 12-cloud-init-clean.sh leaves the state described here just before
+# this check runs. These assertions sit last so that anything in this script
+# which put the state back also fails the build.
+cloud_leftovers=""
+if [[ -d /var/lib/cloud ]]; then
+    # -print -quit stops at the first entry: piping several lines through
+    # head would fail under pipefail.
+    cloud_leftovers=$(find /var/lib/cloud -mindepth 1 -print -quit)
+fi
+[[ -z "$cloud_leftovers" ]] || {
+    echo "ERROR: /var/lib/cloud is not empty: ${cloud_leftovers} is left from the build droplet" >&2
+    exit 1
+}
+for stale_log in /var/log/cloud-init.log /var/log/cloud-init-output.log; do
+    [[ ! -e "$stale_log" ]] || {
+        echo "ERROR: ${stale_log} is still in the image, so every droplet's log would start with the build droplet's first boot" >&2
+        exit 1
+    }
+done
+# systemd 237 and later replace "uninitialized" with a new machine ID on the
+# next boot. Any other value would ship the build droplet's ID to every
+# droplet made from the snapshot.
+[[ "$(</etc/machine-id)" == "uninitialized" ]] || {
+    echo "ERROR: /etc/machine-id is not 'uninitialized', so every droplet made from the snapshot would share the build droplet's machine ID" >&2
+    exit 1
+}
+# D-Bus reads its own copy first and only falls back to /etc/machine-id when
+# the copy is missing.
+[[ -L /var/lib/dbus/machine-id || ! -e /var/lib/dbus/machine-id ]] || {
+    echo "ERROR: /var/lib/dbus/machine-id still holds the build droplet's machine ID" >&2
+    exit 1
+}

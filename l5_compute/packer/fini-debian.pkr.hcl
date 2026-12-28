@@ -76,6 +76,10 @@ build {
   }
 
   provisioner "shell" {
+    script = "scripts/12-cloud-init-clean.sh"
+  }
+
+  provisioner "shell" {
     script      = "scripts/99-sanity-check.sh"
     pause_after = "5s"
     environment_vars = [
