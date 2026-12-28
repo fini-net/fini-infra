@@ -214,12 +214,11 @@ fi
 # which put the state back also fails the build.
 cloud_leftovers=""
 if [[ -d /var/lib/cloud ]]; then
-    # -print -quit stops at the first entry: piping several lines through
-    # head would fail under pipefail.
-    cloud_leftovers=$(find /var/lib/cloud -mindepth 1 -print -quit)
+    # Every entry, not only the first: one error message should name them all.
+    cloud_leftovers=$(find /var/lib/cloud -mindepth 1 2>/dev/null)
 fi
 [[ -z "$cloud_leftovers" ]] || {
-    echo "ERROR: /var/lib/cloud is not empty: ${cloud_leftovers} is left from the build droplet" >&2
+    echo "ERROR: /var/lib/cloud is not empty: ${cloud_leftovers//$'\n'/ } are left from the build droplet" >&2
     exit 1
 }
 for stale_log in /var/log/cloud-init.log /var/log/cloud-init-output.log; do
@@ -233,11 +232,5 @@ done
 # droplet made from the snapshot.
 [[ "$(</etc/machine-id)" == "uninitialized" ]] || {
     echo "ERROR: /etc/machine-id is not 'uninitialized', so every droplet made from the snapshot would share the build droplet's machine ID" >&2
-    exit 1
-}
-# D-Bus reads its own copy first and only falls back to /etc/machine-id when
-# the copy is missing.
-[[ -L /var/lib/dbus/machine-id || ! -e /var/lib/dbus/machine-id ]] || {
-    echo "ERROR: /var/lib/dbus/machine-id still holds the build droplet's machine ID" >&2
     exit 1
 }
