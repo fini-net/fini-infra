@@ -1,7 +1,7 @@
 # l5_compute/dev04
 
 Terraform configuration for the `dev04.fini.net` dev box: a 2 GB droplet built from our
-[hardened Debian 12 image](../packer/README.md).
+[hardened Debian 13 image](../packer/README.md).
 
 ## Usage
 
@@ -18,18 +18,21 @@ Log in as `deploy`, which has passwordless sudo. The hardened image blocks root 
 just tf-output l5_compute/dev04 ssh_command
 ```
 
-DigitalOcean's `ssh_keys` setting only populates root's `authorized_keys`, so cloud-init adds
-the key to `deploy` as well.
+The command names the private key file in `ssh_private_key_file`, the local half of the
+DigitalOcean key `ssh_key_name`.
 
-## Why a 2018 RSA key in 2026?
+## How the login key reaches deploy
 
-We'd rather use `mlds_dig_ocn_2026`, but it's an `ssh-mldsa44-ed25519` key and Debian 12 ships
-OpenSSH 9.2, which predates ML-DSA support. DigitalOcean will happily accept the key and build a
-droplet you can't log in to.
+DigitalOcean's `ssh_keys` setting only populates root's `authorized_keys`, so the user data
+has to deliver the key to `deploy` as well. It writes the key to
+`/home/deploy/.ssh/authorized_keys.d/deploy` with cloud-init's `write_files`. The image has
+sshd read that file next to `authorized_keys`, which keeps the key baked into the image.
 
-Once there's a hardened image where `ssh -Q key | grep mldsa` finds something, change
-`snapshot_name` and `ssh_key_name`. The `ssh_command` output assumes a `.pem` filename, so
-check that too.
+The key is `mlds_dig_ocn_2026`, an `ssh-mldsa44-ed25519` key that needs the OpenSSH 10.6 the
+image installs from backports. It cannot go through cloud-init's `ssh_authorized_keys`:
+cloud-init drops a key type it does not know without an error, and this is one of them
+([upstream report](https://github.com/canonical/cloud-init/issues/7303)). The image's README
+has the details.
 
 ## Things that will bite you
 
@@ -76,8 +79,9 @@ No modules.
 | hostname | Fully qualified domain name for the dev box | `string` | `"dev04.fini.net"` | no |
 | region | DigitalOcean region (the hardened snapshot must exist there) | `string` | `"nyc3"` | no |
 | size | DigitalOcean droplet size slug | `string` | `"s-1vcpu-2gb"` | no |
-| snapshot\_name | Exact name of the hardened Debian snapshot built by l5\_compute/packer | `string` | `"v4.2-2026-06-29-1511"` | no |
-| ssh\_key\_name | Name of the DigitalOcean-registered SSH key allowed to log in as deploy | `string` | `"rsa_dig_ocn_2018"` | no |
+| snapshot\_name | Exact name of the hardened Debian snapshot built by l5\_compute/packer | `string` | `"v4.7-2026-12-27-1749"` | no |
+| ssh\_key\_name | Name of the DigitalOcean-registered SSH key allowed to log in as deploy | `string` | `"mlds_dig_ocn_2026"` | no |
+| ssh\_private\_key\_file | Local private key file for the key named in ssh\_key\_name, as the ssh\_command output runs it | `string` | `"~/.ssh/id_mldsa44_ed25519"` | no |
 
 ## Outputs
 
