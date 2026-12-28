@@ -174,7 +174,9 @@ writes the addresses in the Packer variable `trusted_admin_ips` into
   provisioner exits cleanly, but a hung script (e.g. a network partition
   mid-`apt-get`) will block indefinitely — Packer has no native build-timeout
   for the DigitalOcean source. If a build hangs, abort it and remove the
-  orphaned build droplet by hand:
+  orphaned build droplet by hand. Each build also registers a temporary
+  `packer-<uuid>` SSH key for its droplet and deletes it again during
+  cleanup, so a build killed before that cleanup leaves a key behind as well:
 
   ```shell
   source bin/do-token.sh
@@ -182,10 +184,14 @@ writes the addresses in the Packer variable `trusted_admin_ips` into
   doctl compute droplet list --format "ID,Name,Status" --no-header \
     | grep -iE 'packer-[0-9a-f]{8}-[0-9a-f]{4}'
   doctl compute droplet delete <id> --force
+  doctl compute ssh-key list --format "ID,Name" --no-header \
+    | grep -iE 'packer-[0-9a-f]{8}-[0-9a-f]{4}'
+  doctl compute ssh-key delete <id> --force
   ```
 
-  `just packer-check` will also surface any orphaned Packer droplets left
-  behind by a failed or aborted build.
+  `just packer-check` will also surface orphaned Packer droplets and leftover
+  SSH keys, left behind by a failed or aborted build, and exits non-zero when
+  it finds either.
 
 ## Prerequisites
 

@@ -145,7 +145,7 @@ packer-promote snapshot_name:
 
     echo "{{GREEN}}promoted{{NORMAL}} ${NEW_NAME} (${NEW_ID}); untagged ${REMOVED} prior snapshot(s)"
 
-# check for orphaned packer droplets left by failed builds
+# check for orphaned packer droplets and SSH keys left behind by failed builds
 [group('packer')]
 packer-check:
     #!/usr/bin/env bash
@@ -160,29 +160,51 @@ packer-check:
 
     FOUND=0
 
-    DROPLETS=$(doctl compute droplet list --format "ID,Name,Status,Tags" --no-header 2>/dev/null | grep -iE 'packer-[0-9a-f]{8}-[0-9a-f]{4}' || true)
+    # Packer names its temporary build droplet, and the SSH key it registers
+    # for that droplet, packer-<uuid>, so one pattern finds both.
+    PACKER_RE='packer-[0-9a-f]{8}-[0-9a-f]{4}'
+
+    # Each listing is captured before it is grepped. With the grep (and its
+    # `|| true`) piped straight off doctl, a bad token or an API error looked
+    # exactly like an empty account and every section printed "No ... found"
+    # in green. A failed call now aborts the check, as in packer-promote.
+    DROPLET_LIST=$(doctl compute droplet list --format "ID,Name,Status,Tags" --no-header)
+    DROPLETS=$(grep -iE "$PACKER_RE" <<< "$DROPLET_LIST" || true)
     if [[ -n "$DROPLETS" ]]; then
         echo "{{RED}}Orphaned Packer droplets found:{{NORMAL}}"
         echo "$DROPLETS"
+        echo "{{YELLOW}}Hint: delete them with 'doctl compute droplet delete <ID> --force'{{NORMAL}}"
         FOUND=1
     else
         echo "{{GREEN}}No orphaned Packer droplets found{{NORMAL}}"
     fi
 
+    # Every build registers a temporary key for its droplet and deletes it
+    # again during cleanup. A build killed before that cleanup runs, or one
+    # whose delete call failed, leaves the key registered (#221).
+    KEY_LIST=$(doctl compute ssh-key list --format "ID,Name,FingerPrint" --no-header)
+    KEYS=$(grep -iE "$PACKER_RE" <<< "$KEY_LIST" || true)
+    if [[ -n "$KEYS" ]]; then
+        echo ""
+        echo "{{RED}}Leftover Packer SSH keys found:{{NORMAL}}"
+        echo "$KEYS"
+        echo "{{YELLOW}}Hint: delete them with 'doctl compute ssh-key delete <ID> --force'{{NORMAL}}"
+        FOUND=1
+    else
+        echo ""
+        echo "{{GREEN}}No leftover Packer SSH keys found{{NORMAL}}"
+    fi
+
     # Packer-built droplet snapshots are exposed by /v2/snapshots, not
     # /v2/images — `doctl compute image list-user` silently returns none.
-    SNAPSHOTS=$(doctl compute snapshot list --format "ID,Name,Tags" --no-header 2>/dev/null | grep -iE "cis-level1|fini-debian" || true)
+    SNAPSHOT_LIST=$(doctl compute snapshot list --format "ID,Name,Tags" --no-header)
+    SNAPSHOTS=$(grep -iE "cis-level1|fini-debian" <<< "$SNAPSHOT_LIST" || true)
+    echo ""
     if [[ -n "$SNAPSHOTS" ]]; then
-        echo ""
         echo "{{BLUE}}Existing hardened snapshots (build products, not orphans):{{NORMAL}}"
         echo "$SNAPSHOTS"
     else
         echo "{{GREEN}}No hardened snapshots found{{NORMAL}}"
-    fi
-
-    if [[ "$FOUND" -eq 1 ]]; then
-        echo ""
-        echo "{{YELLOW}}Hint: delete droplets with 'doctl compute droplet delete <ID> --force'{{NORMAL}}"
     fi
 
     exit "$FOUND"
